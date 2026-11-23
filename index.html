@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Ciclos — Check-in</title>
+  <!-- Tipografías alojadas con la app, no pedidas a Google: así Ciclos no
+       avisa de cada visita a un tercero y no se queda sin tipografía si la
+       red del visitante bloquea ese dominio. -->
+  <link rel="stylesheet" href="fuentes.css?v=95">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d0d14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ciclos">
+  <link rel="stylesheet" href="styles.css?v=95">
+  <!-- Chart.js alojado con la app. Desde el CDN, cualquier bloqueador de
+       publicidad o red que lo filtrara dejaba a Ciclos sin textos, sin
+       bienvenida y sin análisis: analytics.js nombra Chart en su nivel
+       superior y se cortaba ahí. -->
+  <script src="chart.umd.js?v=95"></script>
+  <!-- Un error de JavaScript corta el resto del archivo en silencio: la app
+       queda a medias y desde afuera parece que "un botón no anda". Esto lo
+       muestra en pantalla en vez de esconderlo en la consola. Abriendo el
+       archivo desde el disco el navegador censura el detalle del error
+       ("Script error."), así que además se revisa hasta dónde llegó a
+       ejecutarse cada archivo, que eso sí se puede saber siempre. -->
+  <script>
+    window.CICLOS_VER = "95";
+    window.__ciclosErr = [];
+    window.__ciclosDiag = function (msg) {
+      window.__ciclosErr.push(msg);
+      var caja = document.getElementById("ciclos-diag");
+      if (caja) {
+        // La versión va en el aviso: así una captura de pantalla ya dice
+        // qué archivos está corriendo el navegador, sin tener que preguntar.
+        caja.textContent = "⚠ Ciclos v" + window.CICLOS_VER + " — " + window.__ciclosErr.join("  |  ");
+        caja.style.display = "block";
+      }
+    };
+    window.addEventListener("error", function (e) {
+      var d = e.message || "error";
+      if (e.filename) d += " · " + String(e.filename).split("/").pop().split("?")[0] + ":" + (e.lineno || "?");
+      window.__ciclosDiag(d);
+    }, true);
+
+    // Cada sonda es un nombre que existe solo si su archivo llegó hasta ahí.
+    // El primero que falte marca el punto exacto donde se cortó la carga.
+    window.addEventListener("load", function () {
+      var sondas = [
+        ["Chart.js (CDN)",            function () { return typeof Chart; }],
+        ["analytics.js ~1/5",         function () { return typeof T; }],
+        ["analytics.js ~1/2",         function () { return typeof PRO_CACHE_VERSION; }],
+        ["analytics.js ~9/10",        function () { return typeof TEXPORT; }],
+        ["analytics.js final",        function () { return typeof TBIENV; }],
+        ["script.js ~1/4",            function () { return typeof renderTodo; }],
+        ["script.js ~3/4",            function () { return typeof normalizarRegistro; }],
+        ["script.js final",           function () { return typeof generarInformeDesdeModal; }],
+      ];
+      var faltan = [];
+      for (var i = 0; i < sondas.length; i++) {
+        var ok = false;
+        try { ok = sondas[i][1]() !== "undefined"; } catch (err) { ok = false; }
+        if (!ok) faltan.push(sondas[i][0]);
+      }
+      if (faltan.length) window.__ciclosDiag("no cargó: " + faltan.join(", "));
+    });
+  </script>
+</head>
+
+<body>
+  <div id="ciclos-diag"></div>
+  <div class="app">
+    <div class="header">
+      <div class="autor-libro" data-i18n="autorLibro">Sabiduría Globalizada del s.XXI</div>
+      <h1>ciclos</h1>
+      <div class="aviso" data-i18n="aviso">✱ Marcá solo lo más destacado. En escalas 1–3: 1 es leve, 3 es intenso.</div>
+      <div class="date" id="fecha"></div>
+      <button id="btnIdioma" onclick="toggleIdioma()"
+        style="margin-top:0.5rem;background:transparent;border:1px solid var(--dim);border-radius:2px;color:var(--dim);font-family:'DM Mono',monospace;font-size:0.65rem;padding:0.25rem 0.6rem;cursor:pointer;letter-spacing:0.1em;">EN</button>
+    </div>
+
+    <!-- CONCIENCIA -->
+    <div class="section" id="sectionC">
+      <div class="section-header" onclick="toggleSection('sectionC')">
+        <div class="section-dot" style="background:var(--c1)"></div>
+        <span class="section-title" style="color:var(--c1)" data-i18n="tituloC">Conciencia</span>
+        <span class="section-sub" data-i18n="sectionSubC">C · pensamiento</span>
+        <span class="section-arrow">›</span>
+      </div>
+      <div class="section-body">
+        <!-- Gráfico 1 primario -->
+        <div class="group">
+          <div class="graph-tag" data-i18n="grafC1">gráfico 1 — sujeto ↔ objeto</div>
+          <div class="split-label" data-i18n="preguntaC1">¿en qué se enfocó tu atención u ocupó tu pensamiento hoy?
+          </div>
+          <div class="split-inputs">
+            <div class="split-item"><label data-i18n="labelVosMismo">vos mismo</label><input type="number" id="cSujeto"
+                min="0" max="100" placeholder="%" oninput="updateNorm('cSujeto','cMundo','normC')"></div>
+            <div class="split-item"><label data-i18n="labelMundoOtro">el mundo / otro / proyecto</label><input
+                type="number" id="cMundo" min="0" max="100" placeholder="%"
+                oninput="updateNorm('cSujeto','cMundo','normC')"></div>
+          </div>
+          <div class="normalized" id="normC"></div>
+        </div>
+
+        <!-- Gráfico 2 secundario -->
+        <div class="group">
+          <div class="graph-tag" data-i18n="grafC2">gráfico 2 — tono mental</div>
+          <div class="split-label" data-i18n="preguntaC2">¿qué porcentaje de tus pensamientos fueron…?</div>
+          <div class="split-inputs">
+            <div class="split-item"><label data-i18n="labelCPosInput">positivos<br>(cuidar / belleza /
+                asociación)</label><input type="number" id="cPos" min="0" max="100" placeholder="%"></div>
+            <div class="split-item"><label data-i18n="labelCNegInput">negativos<br>(descuidar / imperfección /
+                disociación)</label><input type="number" id="cNeg" min="0" max="100" placeholder="%"></div>
+          </div>
+        </div>
+
+        <!-- Variables adicionales (0–3) -->
+        <div class="group">
+          <div class="graph-tag" data-i18n="grafCExtra">variables adicionales (0–3)</div>
+          <div id="scales-conciencia-extra"></div>
+        </div>
+
+        <!-- Más detalles (opcional) -->
+        <details class="group" style="margin-top:0;">
+          <summary style="font-size:0.7rem; color:var(--dim); cursor:pointer; padding:0.2rem 0;"
+            data-i18n="masDetalles">más detalles</summary>
+          <div id="scales-conciencia-opcionales" style="margin-top:0.8rem;"></div>
+        </details>
+      </div>
+    </div>
+
+    <!-- PLENITUD / FUERZA -->
+    <div class="section" id="sectionF">
+      <div class="section-header" onclick="toggleSection('sectionF')">
+        <div class="section-dot" style="background:var(--f1)"></div>
+        <span class="section-title" style="color:var(--f1)" data-i18n="tituloF">Fuerza</span>
+        <span class="section-sub" data-i18n="sectionSubF">F · fuerza · sentimiento</span>
+        <span class="section-arrow">›</span>
+      </div>
+      <div class="section-body">
+        <!-- Gráfico 1 primario: Expansión ↔ Contracción -->
+        <div class="group">
+          <div class="graph-tag" data-i18n="grafF1">gráfico 1 — expansión ↔ concentración</div>
+          <div class="split-label" data-i18n="preguntaF1">¿qué porcentaje sentiste hoy de…?</div>
+          <div class="split-inputs">
+            <div class="split-item"><label data-i18n="labelFExpInput">expansión / impulso / ganas de
+                hacer</label><input type="number" id="fExp" min="0" max="100" placeholder="%"
+                oninput="updateNorm('fExp','fCon','normF')"></div>
+            <div class="split-item"><label data-i18n="labelFConInput">contracción / recogimiento /
+                concentración</label><input type="number" id="fCon" min="0" max="100" placeholder="%"
+                oninput="updateNorm('fExp','fCon','normF')">
+            </div>
+          </div>
+          <div class="normalized" id="normF"></div>
+        </div>
+
+        <!-- Fuerza / impotencia (0–3) -->
+        <div id="scales-fuerza" style="margin-top:-0.5rem"></div>
+        <!-- Gráfico 2: Atracción ↔ Armonía ↔ Aversión -->
+        <div class="group" style="margin-top:1.5rem">
+          <div class="graph-tag" data-i18n="grafF2">gráfico 2 — dirección afectiva</div>
+          <div class="split-label" data-i18n="preguntaF1">¿qué porcentaje sentiste hoy de…?</div>
+          <div class="triple-inputs">
+            <div class="triple-item"><label data-i18n="labelAtr">atracción</label><input type="number" id="fAtr" min="0"
+                max="100" placeholder="%" oninput="updateTriple()"></div>
+            <div class="triple-item"><label data-i18n="labelArm">armonía</label><input type="number" id="fArm" min="0"
+                max="100" placeholder="%" oninput="updateTriple()"></div>
+            <div class="triple-item"><label data-i18n="labelAvr">rechazo</label><input type="number" id="fAvr" min="0"
+                max="100" placeholder="%" oninput="updateTriple()"></div>
+          </div>
+          <div class="normalized" id="normFAA"></div>
+        </div>
+
+        <!-- Escalera de sentimientos (pares) -->
+        <div class="group">
+          <div class="graph-tag" data-i18n="grafPairs">sentimientos destacados del día —</div>
+          <div class="pairs-grid" id="pairs-container"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MATERIA -->
+    <div class="section" id="sectionM">
+      <div class="section-header" onclick="toggleSection('sectionM')">
+        <div class="section-dot" style="background:var(--m1)"></div>
+        <span class="section-title" style="color:var(--m1)" data-i18n="tituloM">Materia</span>
+        <span class="section-sub" data-i18n="sectionSubM">M · cuerpo · mundo</span>
+        <span class="section-arrow">›</span>
+      </div>
+      <div class="section-body">
+        <!-- Gráfico 1 primario: horas y actividad -->
+        <div class="group">
+          <div class="graph-tag"><span data-i18n="grafM1">actividad ↔ descanso (día ↔ noche)</span><span class="graf-info" data-tooltip="La curva representa el balance actividad-descanso. El 0 es el equilibrio: 8h de sueño. La banda sombreada muestra la proporción luz/oscuridad del día según tu ubicación.">ⓘ</span></div>
+          <div class="hours-row"><span class="hours-label" data-i18n="labelHorasSueno">horas de sueño</span>
+            <div class="hours-control"><button onclick="changeHours('sueno', -0.5)">−</button><span class="hours-value"
+                id="hoursValSueno">7.0</span><button onclick="changeHours('sueno', 0.5)">+</button></div>
+          </div>
+          <div class="hours-row"><span class="hours-label" data-i18n="labelHorasActividad">horas de actividad</span>
+            <div class="hours-control"><button onclick="changeHours('actividad', -0.5)">−</button><span
+                class="hours-value" id="hoursValActividad">0.0</span><button
+                onclick="changeHours('actividad', 0.5)">+</button></div>
+          </div>
+          <div class="hours-hint" data-i18n="hintActividad">todo tiempo activo intencionado: trabajo, deporte, proyectos
+          </div>
+          <div class="hours-row"><span class="hours-label" data-i18n="labelHorasDescanso">horas de descanso</span>
+            <div class="hours-control"><button onclick="changeHours('descanso', -0.5)">−</button><span
+                class="hours-value" id="hoursValDescanso">0.0</span><button
+                onclick="changeHours('descanso', 0.5)">+</button></div>
+          </div>
+          <div class="hours-hint" data-i18n="hintDescanso">tiempo despierto sin actividad: recreación, relax</div>
+        </div>
+
+        <!-- Escalas de esfuerzo, inercia, relajado (0–3) -->
+        <div class="group">
+          <div class="graph-tag" data-i18n="grafCalidad">calidad del día (0–3)</div>
+          <div id="scales-materia1"></div>
+        </div>
+
+        <!-- Gráfico 2: eventos materiales (0-3) -->
+        <div class="group" style="margin-top:1.5rem">
+          <div class="graph-tag" data-i18n="grafM2">gráfico 2 — ganancias ↔ pérdidas</div>
+          <div id="scales-materia2"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="edit-banner"
+      style="display:none;font-size:0.65rem;color:var(--accent);text-align:center;margin-bottom:0.4rem;letter-spacing:0.08em;">
+    </div>
+    <div style="margin-top:0.8rem;">
+      <label for="nota" style="display:block;font-size:0.65rem;color:var(--dim);letter-spacing:0.1em;margin-bottom:0.3rem;"
+        data-i18n="notaLabel">diario — unas líneas sobre el día, si querés</label>
+      <textarea id="nota" class="nota-textarea" rows="3" data-i18n-ph="notaPlaceholder"
+        placeholder="opcional — lo que quieras recordar de este día"></textarea>
+    </div>
+    <button class="submit-btn" onclick="guardarDia()" data-i18n="btnRegistrarDia">registrar el día</button>
+    <button class="submit-btn"
+      style="margin-top:0.4rem;border-color:var(--dim);font-size:0.8rem;padding:0.65rem;font-style:normal;opacity:0.7;"
+      onclick="cargarUltimoRegistro()" data-i18n="btnEditarUltimo">editar último registro</button>
+    <button class="submit-btn"
+      style="margin-top:0.6rem;border-color:var(--dim);font-size:0.85rem;padding:0.7rem;font-style:normal;"
+      onclick="abrirEspontaneo()" data-i18n="btnMomentoAhora">+ registrar un momento ahora</button>
+    <button class="submit-btn" style="margin-top:0.6rem;border-color:var(--accent);" onclick="abrirAnalisis()"
+      data-i18n="btnMostrarGraficos">📊
+      mostrar gráficos</button>
+    <div style="display:flex;gap:0.6rem;margin-top:0.6rem;">
+      <button class="submit-btn"
+        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
+        onclick="document.getElementById('importFile').click()" data-i18n="btnImportarCSV">⬇ importar base de
+        datos</button>
+      <button class="submit-btn"
+        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
+        onclick="exportarCSV()" data-i18n="btnExportarCSV">⬆ exportar base de datos</button>
+      <button class="submit-btn"
+        style="flex:1;border-color:var(--c1);color:var(--c1);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.85;"
+        onclick="abrirAnalisisPro()">✦ análisis pro</button>
+      <button class="submit-btn"
+        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.85;"
+        onclick="abrirDiario()" data-i18n="btnDiario">📖 diario</button>
+      <button class="submit-btn"
+        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.85;"
+        onclick="abrirInforme()" data-i18n="btnInforme">📄 informe</button>
+      <button class="submit-btn"
+        style="flex:0 0 auto;width:auto;min-width:2.8rem;border-color:var(--dim);font-size:0.9rem;padding:0.6rem;font-style:normal;opacity:0.7;"
+        onclick="mostrarBienvenida(true)" data-i18n="btnQueEs" title="qué es Ciclos">?</button>
+    </div>
+    <!-- Debajo de la fila, no adentro: como ítem de un flex sin wrap el aviso
+         competía por el ancho y estiraba los seis botones a lo alto. -->
+    <div id="recordatorio-export" style="display:none;"></div>
+    <div class="resurfacing" id="resurfacing" style="display:none;" onclick="abrirDiario()"></div>
+    <input type="file" id="importFile" accept=".csv,.json" style="display:none;" onchange="importarDatos(event)">
+    <div class="saved-msg" id="savedMsg"></div>
+  </div>
+
+  <!-- MODAL ESPONTÁNEO -->
+  <div id="modal-overlay" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <span data-i18n="headerEspontaneo">momento espontáneo</span>
+        <span id="modal-hora" style="font-size:0.65rem;color:var(--dim);"></span>
+        <button class="modal-close" onclick="cerrarEspontaneo()">✕</button>
+      </div>
+      <div class="modal-section">
+        <label data-i18n="labelNota">nota libre</label>
+        <textarea id="espontaneo-nota" rows="2" data-i18n-ph="placeholderNota"
+          placeholder="describí brevemente el momento..."></textarea>
+      </div>
+      <div class="modal-section">
+        <label data-i18n="labelSentimientoAhora">sentimiento más destacado ahora (marcá solo si hubo)</label>
+        <div id="modal-pairs" class="modal-pairs-grid"></div>
+      </div>
+      <div class="modal-section">
+        <label data-i18n="labelExpConAhora">expansión ↔ concentración ahora</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div><label style="font-size:0.6rem;" data-i18n="labelExpPct">expansión %</label><input type="number"
+              id="esp-exp" min="0" max="100" placeholder="%"></div>
+          <div><label style="font-size:0.6rem;" data-i18n="labelConPct">concentración %</label><input type="number"
+              id="esp-con" min="0" max="100" placeholder="%"></div>
+        </div>
+      </div>
+      <div class="modal-section" id="modal-secundarios"></div>
+      <div class="modal-section">
+        <label data-i18n="labelOrigenPregunta">¿llegó solo o lo generaste vos?</label>
+        <div id="modal-origen" class="origin-scale" style="display:flex; gap:0.4rem;"></div>
+      </div>
+      <button class="submit-btn" style="margin-top:0.5rem;" onclick="guardarEspontaneo()"
+        data-i18n="btnGuardarMomento">registrar momento</button>
+      <div id="modal-saved" style="font-size:0.65rem;color:var(--m1);text-align:center;margin-top:0.5rem;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL ANÁLISIS (6 gráficos + controles) -->
+  <div id="modal-analisis" class="modal-overlay">
+    <div class="modal-container" style="max-width: 1200px;">
+      <div class="modal-header">
+        <span data-i18n="headerAnalisis" style="font-family:'Cormorant Garamond',serif;font-size:1.35rem;font-style:italic;letter-spacing:0.06em;">análisis de datos — ondas</span>
+        <button class="modal-close" onclick="cerrarAnalisis()">✕</button>
+      </div>
+      <div class="modal-section">
+        <div style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+          <div><label data-i18n="labelDesde">desde:</label><input type="date" id="fechaDesde"></div>
+          <div><label data-i18n="labelHasta">hasta:</label><input type="date" id="fechaHasta"></div>
+          <button class="salud-btn" onclick="actualizarAnalisis()" data-i18n="btnActualizar">actualizar</button>
+        </div>
+      </div>
+
+      <!-- Controles de resolución y predicción -->
+      <div class="modal-section">
+        <div style="display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center;">
+          <div>
+            <label data-i18n="labelResolucion">Períodos de:</label>
+            <select id="resolucion" style="background:var(--bg); color:var(--text); border:1px solid var(--border);">
+              <option value="day" data-i18n="optDias">Días</option>
+              <option value="week" data-i18n="optSemanas">Semanas</option>
+              <option value="month" data-i18n="optMeses">Meses</option>
+              <option value="year" data-i18n="optAnios">Años</option>
+            </select>
+          </div>
+          <div>
+            <label data-i18n="labelMostrar">Mostrar:</label>
+            <select id="modoAgrupacion"
+              style="background:var(--bg); color:var(--text); border:1px solid var(--border);">
+              <option value="all_points" data-i18n="optTodosLosPuntos">Todos los puntos diarios</option>
+              <option value="average" data-i18n="optPromedioPeriodo">Promedio por período</option>
+            </select>
+          </div>
+          <div>
+            <label data-i18n="labelPrediccionControl">Predicción (hacia adelante):</label>
+            <select id="tipoHorizonte" style="background:var(--bg); color:var(--text); border:1px solid var(--border);">
+              <option value="week" data-i18n="opt1Semana">1 semana</option>
+              <option value="month" data-i18n="opt1Mes">1 mes</option>
+              <option value="year" data-i18n="opt1Anio">1 año</option>
+              <option value="custom" data-i18n="optFechaEspecifica">Fecha específica</option>
+            </select>
+            <input type="date" id="fechaPrediccion" style="display:none; margin-top:0.3rem;">
+          </div>
+          <div>
+            <label style="display:block;">&nbsp;</label>
+            <button class="salud-btn" id="btnAplicarPrediccion" onclick="togglePrediccion()"
+              data-i18n="activarPred">Activar predicción</button>
+          </div>
+        </div>
+        <div style="margin-top: 0.5rem; font-size:0.7rem; color:var(--dim);" id="estadoPrediccion"></div>
+      </div>
+
+      <!-- Controles de combinación de gráficos -->
+      <div class="modal-section">
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+          <span style="font-size:0.7rem;" data-i18n="labelCombinar">Combinar gráficos:</span>
+          <label><input type="checkbox" id="combC1" value="0" checked> Conciencia: Sujeto ↔ Objeto</label>
+          <label><input type="checkbox" id="combC2" value="1" checked> C2: Pensamientos</label>
+          <label><input type="checkbox" id="combF1" value="2" checked> Fuerza: Expansión ↔ Concentración</label>
+          <label><input type="checkbox" id="combF2" value="3" checked> F2: Curva emocional</label>
+          <label><input type="checkbox" id="combM1" value="4" checked> Materia: Actividad ↔ Descanso</label>
+          <label><input type="checkbox" id="combM2" value="5" checked> M2: Ganancias ↔ Pérdidas</label>
+        </div>
+        <div style="display:flex; gap:0.6rem; margin-top:0.8rem;">
+          <button class="salud-btn" onclick="setModoCombinado(true)" data-i18n="btnMostrarCombinados">Mostrar
+            combinados</button>
+          <button class="salud-btn" onclick="setModoCombinado(false)" data-i18n="btnMostrarIndividuales">Mostrar
+            individuales</button>
+        </div>
+      </div>
+
+      <!-- Contenedor dinámico: aquí se dibujarán los gráficos (individuales o combinado) -->
+      <div id="graficos-container" style="display: flex; flex-direction: column; gap: 1.5rem;"></div>
+
+      <div class="modal-section">
+        <div id="stats-resumen" style="font-size: 0.8rem; color: var(--dim);"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- analytics.js carga primero para que t() esté disponible en script.js -->
+  <!-- El ?v= fuerza al navegador a traer la versión nueva al publicar.
+       Sin esto los usuarios siguen viendo la anterior aunque el servidor
+       ya tenga la actualizada. Subir el número en cada publicación. -->
+  <script src="analytics.js?v=95" defer></script>
+  <script src="script.js?v=95" defer></script>
+  <!-- Modal análisis pro -->
+  <div id="modal-pro" class="modal-overlay" style="display:none;">
+    <div class="modal-container" style="max-width:700px;width:90%;">
+      <div class="modal-header">
+        <span style="font-family:'Cormorant Garamond',serif;font-size:1.1rem;letter-spacing:0.1em;">✦ análisis
+          pro</span>
+        <button class="modal-close" onclick="cerrarAnalisisPro()">✕</button>
+      </div>
+      <div id="pro-output" style="font-size:0.75rem;color:var(--text);line-height:1.8;">
+        <div style="color:var(--dim);font-style:italic;">calculando...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-diario" class="modal-overlay" style="display:none;">
+    <div class="modal-container" style="max-width:640px;width:92%;">
+      <div class="modal-header">
+        <span style="font-family:'Cormorant Garamond',serif;font-size:1.1rem;letter-spacing:0.1em;"
+          data-i18n="diarioTitulo">📖 diario</span>
+        <button class="modal-close" onclick="cerrarDiario()">✕</button>
+      </div>
+      <input type="text" id="diarioBusqueda" class="diario-busqueda" oninput="renderDiario()"
+        data-i18n-ph="diarioBuscar" placeholder="buscar en tus notas...">
+      <div id="diario-output"></div>
+    </div>
+  </div>
+
+  <div id="modal-bienvenida" class="modal-overlay" style="display:none;">
+    <div class="modal-container" style="max-width:560px;width:92%;">
+      <div class="modal-header" style="flex-direction:column;align-items:stretch;position:relative;margin-bottom:1.4rem;">
+        <button class="modal-close" onclick="cerrarBienvenida()" aria-label="cerrar"
+          style="position:absolute;top:-0.6rem;right:-0.6rem;margin:0;z-index:2;">✕</button>
+        <div class="bienv-presenta">
+          <!-- La tapa cambia con el idioma; analytics.js elige cuál según
+               data-src-es / data-src-en. -->
+          <img src="libro.jpg?v=95" class="bienv-portada" width="300" height="480"
+            data-src-es="libro.jpg?v=95" data-src-en="libro2.jpg?v=95"
+            data-alt-es="Sabiduría Globalizada del s.XXI — Federico Sulimovich"
+            data-alt-en="Globalized Wisdom of the XXI Century — Federico Sulimovich"
+            alt="Sabiduría Globalizada del s.XXI — Federico Sulimovich">
+          <div class="autor-libro" id="bienv-autor">Sabiduría Globalizada del s.XXI</div>
+          <div class="bienv-presenta-txt" id="bienv-presenta">presenta</div>
+          <div class="bienv-titulo" id="bienv-titulo">Ciclos</div>
+          <!-- Glosa del nombre: solo tiene texto en inglés -->
+          <div class="bienv-subtitulo" id="bienv-subtitulo" style="display:none;"></div>
+        </div>
+      </div>
+      <div id="bienv-cuerpo" class="bienv-cuerpo"></div>
+      <!-- El pie queda fijo: con la tapa adentro el modal es más alto que la
+           pantalla, y si "empezar" scrollea con el texto nadie lo encuentra. -->
+      <div class="bienv-pie">
+        <label class="bienv-check" onclick="event.stopPropagation()">
+          <input type="checkbox" id="bienvNoMostrar" checked>
+          <span id="bienv-nomostrar">no volver a mostrar esto</span>
+        </label>
+        <button class="submit-btn" onclick="cerrarBienvenida()" id="bienv-btn">empezar</button>
+        <!-- Sello de versión: si esto no dice lo que tiene que decir, el
+             navegador está sirviendo archivos viejos de su caché. -->
+        <div class="bienv-sello">v95</div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Informe de período -->
+  <div id="modal-informe" class="modal-overlay">
+    <div class="modal-container" style="max-width:480px;">
+      <div class="modal-header">
+        <span data-i18n="informeTitulo">informe de período</span>
+        <button class="modal-close" onclick="cerrarInforme()">✕</button>
+      </div>
+      <div class="modal-section" style="display:flex;flex-direction:column;gap:1rem;">
+        <div>
+          <div class="informe-label" data-i18n="informePara">para</div>
+          <label class="informe-opt"><input type="radio" name="infModo" value="usuario" checked> <span data-i18n="informeUsuario">vos — con tus estados y tensiones</span></label>
+          <label class="informe-opt"><input type="radio" name="infModo" value="clinico"> <span data-i18n="informeClinico">un profesional — en lenguaje clínico, sin trigramas</span></label>
+        </div>
+        <div>
+          <div class="informe-label" data-i18n="informePeriodo">período</div>
+          <label class="informe-opt"><input type="radio" name="infDias" value="30"> <span data-i18n="informe30">últimos 30 días</span></label>
+          <label class="informe-opt"><input type="radio" name="infDias" value="90" checked> <span data-i18n="informe90">últimos 90 días</span></label>
+          <label class="informe-opt"><input type="radio" name="infDias" value="0"> <span data-i18n="informeTodo">todo el historial</span></label>
+        </div>
+        <label class="informe-opt"><input type="checkbox" id="infDiario"> <span data-i18n="informeDiario">incluir el diario</span></label>
+        <div class="informe-nota" data-i18n="informeNota">Se descarga como archivo HTML: abrilo en cualquier navegador e imprimilo a PDF desde ahí. No sale de tu dispositivo hasta que vos lo compartas.</div>
+        <button class="submit-btn" onclick="generarInformeDesdeModal()" data-i18n="informeGenerar">generar</button>
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

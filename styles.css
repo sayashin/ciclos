@@ -1,0 +1,1193 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #0e0e12;
+  --surface: #16161e;
+  --border: #2a2a3a;
+  --c1: #a78bfa;
+  --f1: #f87171;
+  --m1: #34d399;
+  --text: #e2e2ee;
+  --dim: #6b6b8a;
+  --accent: #fbbf24;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.app {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem 1.2rem 5rem;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 2rem;
+  padding-top: 0.5rem;
+}
+
+.autor-libro {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.75rem;
+  font-weight: 300;
+  letter-spacing: 0.18em;
+  color: var(--dim);
+  text-transform: uppercase;
+  margin-bottom: 0.3rem;
+}
+
+.header h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.2rem;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  font-style: italic;
+}
+
+.header .date {
+  font-size: 0.7rem;
+  color: var(--dim);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-top: 0.4rem;
+}
+
+/* Accordion sections */
+.section {
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.section-header {
+  padding: 0.9rem 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  cursor: pointer;
+  user-select: none;
+  background: var(--surface);
+  border-bottom: 1px solid transparent;
+  transition: background 0.1s;
+}
+
+.section-header:hover {
+  background: #1e1e2a;
+}
+
+.section.open .section-header {
+  border-bottom-color: var(--border);
+}
+
+.section-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.section-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  flex: 1;
+}
+
+.section-sub {
+  font-size: 0.6rem;
+  color: var(--dim);
+  letter-spacing: 0.1em;
+  font-weight: 400;
+}
+
+.section-arrow {
+  font-size: 0.8rem;
+  color: var(--dim);
+  transition: transform 0.2s;
+}
+
+.section.open .section-arrow {
+  transform: rotate(90deg);
+}
+
+.section-body {
+  padding: 1.2rem;
+  display: none;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.section.open .section-body {
+  display: flex;
+}
+
+/* Componentes */
+.graph-tag {
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  color: var(--dim);
+  text-transform: uppercase;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.graf-nota {
+  display: block;
+  font-size: 0.55rem;
+  color: var(--dim);
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  margin-bottom: 0.5rem;
+  opacity: 0.7;
+  font-style: italic;
+  text-transform: none;
+}
+
+.graf-info {
+  font-size: 0.95rem;
+  color: currentColor;      /* hereda el color del título de la curva */
+  opacity: 0.75;
+  margin-left: 0.45rem;
+  cursor: help;
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  transition: opacity 0.15s;
+}
+
+.graf-info:hover {
+  opacity: 1;
+}
+
+.graf-info::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.6rem;
+  color: var(--dim);
+  white-space: normal;
+  width: 220px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  z-index: 10;
+  margin-bottom: 0.3rem;
+}
+
+.graf-info:hover::after {
+  opacity: 1;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.split-label {
+  font-size: 0.7rem;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+  margin-bottom: 0.3rem;
+}
+
+.split-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+.split-item label {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+  margin-bottom: 0.3rem;
+}
+
+.split-item input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'Inter', monospace;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.7rem;
+  width: 100%;
+  -moz-appearance: textfield;
+}
+
+.split-item input:focus {
+  outline: none;
+  border-color: var(--dim);
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+
+.normalized {
+  font-size: 0.6rem;
+  color: var(--dim);
+  text-align: right;
+  font-style: italic;
+  margin-top: 0.2rem;
+}
+
+/* Escalas 0-3 (botones pequeños) */
+.scale-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.8rem;
+  margin-top: 0.5rem;
+}
+
+.scale-label {
+  font-size: 0.7rem;
+  color: var(--text);
+  min-width: 160px;
+}
+
+.scale-buttons {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.scale-btn {
+  width: 26px;
+  height: 26px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--dim);
+  font-family: 'Inter', monospace;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+}
+
+.scale-btn:hover {
+  border-color: var(--dim);
+  color: var(--text);
+}
+
+.scale-hint {
+  font-size: 0.55rem;
+  color: var(--dim);
+  margin-left: 0.5rem;
+}
+
+/* Triple inputs (atracción/armonía/aversión) */
+.triple-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.triple-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.triple-item label {
+  font-size: 0.62rem;
+  color: var(--dim);
+  letter-spacing: 0.08em;
+}
+
+.triple-item input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'Inter', monospace;
+  font-size: 0.9rem;
+  padding: 0.4rem;
+  width: 100%;
+  text-align: center;
+}
+
+/* Pares de sentimientos (grid compacto) */
+.pairs-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+@media (min-width: 600px) {
+  .pairs-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pair-row {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.5rem;
+}
+
+.pair-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.4rem;
+}
+
+/* New symmetric header: name-left ↔ name-right */
+.pair-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.3rem;
+  position: relative;
+}
+
+.pair-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--dim);
+}
+
+.pair-name-a {
+  text-align: left;
+  flex: 1;
+}
+
+.pair-name-b {
+  text-align: right;
+  flex: 1;
+}
+
+.pair-vs {
+  font-size: 0.55rem;
+  color: var(--border);
+  flex-shrink: 0;
+  padding: 0 0.3rem;
+}
+
+.pair-inputs {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pair-scale {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.pair-btn {
+  width: 26px;
+  height: 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--dim);
+  font-family: 'Inter', monospace;
+  font-size: 0.65rem;
+  cursor: pointer;
+}
+
+.pair-divider {
+  font-size: 0.6rem;
+  color: var(--border);
+  margin: 0 0.2rem;
+}
+
+.pair-scale-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.slot-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.slot-label {
+  font-size: 0.6rem;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+  width: 100%;
+  margin-bottom: 0.15rem;
+}
+
+.slot-btn {
+  padding: 0.15rem 0.55rem;
+  font-size: 0.65rem;
+  font-family: 'Inter', monospace;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--dim);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.slot-btn.active {
+  border-color: var(--f1);
+  color: var(--f1);
+  background: #2a1515;
+}
+
+.slot-badge {
+  font-size: 0.55rem;
+  font-family: 'Inter', monospace;
+  color: var(--f1);
+  background: #2a1515;
+  border: 1px solid var(--f1);
+  border-radius: 3px;
+  padding: 0 0.3rem;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.slot-badge.active {
+  opacity: 1;
+}
+
+.slot-warn {
+  font-size: 0.6rem;
+  color: #f87171;
+  font-style: italic;
+  flex: 1;
+}
+
+/* Horas y actividad */
+.hours-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.hours-label {
+  font-size: 0.7rem;
+  color: var(--dim);
+  flex: 1;
+}
+
+.hours-hint {
+  font-size: 0.6rem;
+  color: var(--dim);
+  opacity: 0.65;
+  font-style: italic;
+  margin-top: -0.6rem;
+  margin-bottom: 0.2rem;
+  padding-left: 0.1rem;
+}
+
+.hours-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hours-control button {
+  width: 28px;
+  height: 28px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.hours-value {
+  font-size: 1rem;
+  min-width: 2.5rem;
+  text-align: center;
+}
+
+/* Salud radio */
+.salud-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.salud-label {
+  font-size: 0.7rem;
+  color: var(--dim);
+}
+
+.salud-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.salud-btn {
+  padding: 0.32rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--dim);
+  border-radius: 20px;
+  /* Un tinte leve del acento: se distingue del texto corriente sin gritar */
+  color: #e8cf8f;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.salud-btn:hover {
+  color: var(--accent);
+}
+
+.salud-btn:hover {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+/* Checkboxes */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  cursor: pointer;
+  padding: 0.2rem 0;
+}
+
+.check-box {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  color: var(--m1);
+}
+
+.check-label {
+  font-size: 0.7rem;
+  color: var(--dim);
+}
+
+.check-row:hover .check-label {
+  color: var(--text);
+}
+
+/* Botones */
+.submit-btn {
+  width: 100%;
+  padding: 0.9rem;
+  background: transparent;
+  border: 1px solid var(--dim);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1rem;
+  font-style: italic;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 0.5rem;
+}
+
+.submit-btn:hover {
+  border-color: var(--text);
+  background: var(--surface);
+}
+
+.saved-msg {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--m1);
+  margin-top: 0.8rem;
+  height: 1rem;
+}
+
+/* Modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.9);
+  z-index: 100;
+  overflow-y: auto;
+  padding: 2rem 1rem;
+}
+
+.modal-container {
+  max-width: 500px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.5rem;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-size: 1.2rem;
+  cursor: pointer;
+  /* El glifo ✕ mide 16px: con el dedo es casi imposible acertarle. El área que
+     responde pasa a 44px (mínimo táctil); lo que se ve no cambia, y el margen
+     negativo evita que el botón más grande corra el resto del encabezado. */
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  margin: -0.6rem -0.6rem -0.6rem 0;
+  transition: color 0.15s;
+}
+
+.modal-close:hover,
+.modal-close:focus-visible {
+  color: var(--text);
+}
+
+.modal-section {
+  margin-bottom: 1.2rem;
+}
+
+.modal-section label {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--dim);
+  letter-spacing: 0.1em;
+  margin-bottom: 0.3rem;
+}
+
+.modal-section textarea,
+.modal-section input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'Inter', monospace;
+  font-size: 0.8rem;
+  padding: 0.5rem;
+}
+
+.modal-pairs-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.modal-pair-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg);
+  padding: 0.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.modal-pair-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--dim);
+  flex: 1;
+  text-align: center;
+}
+
+.modal-pair-buttons {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.modal-pair-btn {
+  width: 26px;
+  height: 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--dim);
+  font-size: 0.65rem;
+  cursor: pointer;
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 0.5rem 0;
+}
+
+.aviso {
+  font-size: 0.68rem;
+  color: var(--accent);
+  letter-spacing: 0.12em;
+  margin-top: 0.6rem;
+  opacity: 0.75;
+}
+
+/* Modal análisis más ancho */
+#modal-analisis .modal-container {
+  max-width: 1100px;
+  width: 90%;
+}
+
+#modal-analisis canvas {
+  background: var(--surface);
+  border-radius: 4px;
+  padding: 0.5rem;
+}
+
+@media (max-width: 700px) {
+  #modal-analisis .modal-section>div {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* Análisis Pro */
+.pro-section {
+  margin-bottom: 1.2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.pro-section:last-child {
+  border-bottom: none;
+}
+
+.pro-title {
+  font-size: 0.55rem;
+  letter-spacing: 0.2em;
+  color: var(--c1);
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+}
+
+.pro-item {
+  font-size: 0.78rem;
+  color: var(--text);
+  line-height: 1.7;
+  padding: 0.2rem 0;
+  border-left: 2px solid var(--border);
+  padding-left: 0.7rem;
+  margin-bottom: 0.3rem;
+}
+
+.pro-pending .pro-title {
+  color: var(--dim);
+}
+
+.pro-pending .pro-item {
+  color: var(--dim);
+  font-style: italic;
+}
+
+.pro-lag-tag {
+  font-size: 0.72rem;
+  color: var(--dim);
+  font-family: 'Inter', monospace;
+  letter-spacing: 0.04em;
+}
+
+.pro-lag-desc {
+  font-size: 0.75rem;
+  color: var(--text);
+  line-height: 1.6;
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.pro-exceso {
+  color: var(--accent);
+  font-style: italic;
+  font-size: 0.74rem;
+}
+
+/* Diario de notas */
+.nota-textarea {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  padding: 0.6rem 0.8rem;
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.nota-textarea:focus {
+  outline: none;
+  border-color: var(--dim);
+}
+
+.nota-textarea::placeholder {
+  color: var(--dim);
+  opacity: 0.55;
+  font-style: italic;
+}
+
+.diario-busqueda {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  padding: 0.5rem 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.diario-busqueda:focus {
+  outline: none;
+  border-color: var(--dim);
+}
+
+.diario-conteo {
+  font-size: 0.6rem;
+  color: var(--dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 0.8rem;
+}
+
+.diario-entrada {
+  border-left: 2px solid var(--border);
+  padding: 0.4rem 0 0.4rem 0.9rem;
+  margin-bottom: 1.1rem;
+}
+
+.diario-fecha {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--c1);
+  letter-spacing: 0.06em;
+  margin-bottom: 0.25rem;
+}
+
+.diario-texto {
+  font-size: 0.82rem;
+  color: var(--text);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.diario-vacio {
+  color: var(--dim);
+  font-style: italic;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  padding: 1rem 0;
+}
+
+.resurfacing {
+  margin-top: 0.8rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--c1);
+  border-radius: 4px;
+  background: var(--surface);
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 0.85rem;
+  color: var(--dim);
+  line-height: 1.6;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.resurfacing:hover {
+  color: var(--text);
+  border-left-color: var(--accent);
+}
+
+/* Bienvenida (primer uso) */
+.bienv-cuerpo {
+  font-size: 0.82rem;
+  line-height: 1.75;
+  color: var(--text);
+}
+
+.bienv-cuerpo p {
+  margin-bottom: 0.9rem;
+}
+
+.bienv-cuerpo strong {
+  color: var(--c1);
+  font-weight: 500;
+}
+
+.bienv-cuerpo em {
+  color: var(--accent);
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.bienv-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.7rem;
+  color: var(--dim);
+  cursor: pointer;
+  margin: 1rem 0 0.3rem;
+  user-select: none;
+}
+
+.bienv-check input {
+  width: auto;
+  accent-color: var(--c1);
+  cursor: pointer;
+}
+
+/* Contraste entre objetivos de precursores */
+.pro-contraste {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--accent);
+  opacity: 0.85;
+  line-height: 1.6;
+  font-style: italic;
+}
+
+/* Presentación del pop-up de bienvenida */
+.bienv-presenta {
+  text-align: center;
+  padding: 0.5rem 0 0.2rem;
+}
+
+.bienv-presenta-txt {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: var(--dim);
+  letter-spacing: 0.22em;
+  margin: 0.45rem 0 0.15rem;
+  opacity: 0.8;
+}
+
+.bienv-titulo {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2rem;
+  font-weight: 300;
+  font-style: italic;
+  letter-spacing: 0.12em;
+  color: var(--text);
+}
+
+/* Glosa del nombre, solo en inglés: dice qué significa "Ciclos" sin frenar
+   la primera frase ni ensuciar el título. */
+.bienv-subtitulo {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.78rem;
+  font-style: italic;
+  letter-spacing: 0.2em;
+  color: var(--dim);
+  opacity: 0.7;
+  margin-top: 0.15rem;
+}
+
+/* Tensión (fuerza contra deseo) */
+.pro-tension {
+  color: var(--accent);
+  font-style: italic;
+  font-size: 0.75rem;
+  border-left-color: var(--accent) !important;
+}
+
+/* Separador entre la referencia de los 8 estados y los datos propios */
+.pro-separador {
+  height: 1px;
+  background: linear-gradient(to right, var(--border), transparent);
+  margin: 1rem 0 0.9rem;
+}
+
+
+/* Informe de período */
+.informe-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 0.4rem;
+}
+.informe-opt {
+  display: block;
+  font-size: 0.85rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+.informe-opt input { margin-right: 0.5rem; }
+.informe-nota {
+  font-size: 0.72rem;
+  color: var(--dim);
+  font-style: italic;
+  line-height: 1.6;
+}
+
+
+/* Recordatorio de exportación */
+.export-aviso {
+  font-size: 0.72rem;
+  color: var(--accent);
+  opacity: 0.85;
+  line-height: 1.6;
+  padding: 0.5rem 0.2rem 0;
+  max-width: 62ch;
+}
+
+
+/* Portada del libro en la bienvenida */
+.bienv-portada {
+  display: block;
+  width: 136px;
+  height: auto;
+  margin: 0 auto 1rem;
+  border-radius: 3px;
+  /* La tapa es casi blanca: sobre el fondo oscuro necesita un borde propio
+     para no quedar flotando como un recorte. */
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 420px) {
+  .bienv-portada { width: 110px; }
+}
+
+/* Con la tapa adentro, la bienvenida mide más que la pantalla. En lugar de
+   dejar que scrollee el fondo entero —y que "empezar" quede 700px abajo, sin
+   ninguna señal de que está ahí— el recuadro se limita al alto de la ventana:
+   scrollea solo el texto y el pie queda siempre a la vista. */
+#modal-bienvenida {
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+#modal-bienvenida .modal-container {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding-bottom: 0;
+}
+
+#modal-bienvenida .modal-header {
+  flex: 0 0 auto;
+}
+
+#modal-bienvenida .bienv-cuerpo {
+  flex: 1 1 auto;
+  /* Sin un piso, en pantallas bajas el flex le come todo el alto al texto y
+     queda en 0px: se ve la tapa, el pie, y nada en el medio. */
+  min-height: 5rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 0.4rem;
+}
+
+.bienv-pie {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--border);
+  padding-bottom: 1.5rem;
+  margin-top: 0.2rem;
+  background: var(--surface);
+}
+
+.bienv-sello {
+  text-align: right;
+  font-size: 0.55rem;
+  letter-spacing: 0.15em;
+  color: var(--dim);
+  opacity: 0.45;
+  margin-top: 0.5rem;
+}
+
+/* Aviso de error en pantalla: si algo del JavaScript se rompe, se ve acá en
+   vez de quedar escondido en la consola. */
+#ciclos-diag {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  background: #3a1414;
+  border-bottom: 1px solid #f87171;
+  color: #ffd9d9;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  padding: 0.5rem 0.8rem;
+  max-height: 30vh;
+  overflow-y: auto;
+  word-break: break-word;
+}
+
+/* Pantallas bajas (teléfono acostado, laptop chica): achicar la tapa para que
+   al texto le quede lugar. */
+@media (max-height: 700px) {
+  .bienv-portada { width: 84px; }
+  .bienv-titulo { font-size: 1.5rem; }
+}
+
+/* Más baja todavía: la tapa se va del todo, antes que dejar el texto sin
+   lugar. El !important es porque el margen del encabezado está en el HTML. */
+@media (max-height: 560px) {
+  .bienv-portada,
+  #modal-bienvenida .bienv-presenta-txt { display: none; }
+  .bienv-titulo { font-size: 1.3rem; }
+  #modal-bienvenida .modal-header { margin-bottom: 0.7rem !important; }
+  .bienv-pie { padding-bottom: 1rem; }
+}
