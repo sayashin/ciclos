@@ -30,6 +30,17 @@ function idiomaInicial() {
 
 let idioma = idiomaInicial();
 
+// Texto del botón de idioma. Muestra el nombre del idioma AL QUE SE CAMBIA,
+// escrito en ese mismo idioma. Antes decía "EN" o "ES" a secas, y un código
+// de dos letras no aclara si nombra el idioma actual o el otro: las dos
+// lecturas son posibles y opuestas. Un nombre en su propio idioma se
+// entiende aunque no se entienda nada del resto de la página.
+// Está acá y no repartido porque tres lugares distintos lo escribían.
+const OTRO_IDIOMA = { es: "English", en: "Español" };
+function textoBotonIdioma(lang) {
+  return OTRO_IDIOMA[lang] || OTRO_IDIOMA.es;
+}
+
 const T = {
   es: {
     nombres: [
@@ -617,7 +628,7 @@ function aplicarTraduccionesHTML() {
   }
   // El botón de idioma muestra al que se cambia, no el actual
   const btnLangIni = document.getElementById("btnIdioma");
-  if (btnLangIni) btnLangIni.textContent = idioma === "es" ? "EN" : "ES";
+  if (btnLangIni) btnLangIni.textContent = textoBotonIdioma(idioma);
   // Actualiza el atributo lang del html
   document.documentElement.lang = idioma;
 }
@@ -638,7 +649,7 @@ function setIdioma(lang) {
     btnPred.textContent = prediccionActiva ? t("desactivarPred") : t("activarPred");
   // Actualizar botón idioma
   const btnLang = document.getElementById("btnIdioma");
-  if (btnLang) btnLang.textContent = lang === "es" ? "EN" : "ES";
+  if (btnLang) btnLang.textContent = textoBotonIdioma(lang);
   // Aplicar traducciones a elementos estáticos del HTML
   aplicarTraduccionesHTML();
   // Re-renderizar componentes dinámicos de script.js
@@ -3588,7 +3599,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "94"; // v94: etiquetas de fase con las 6 variables + cruces filtrados por evidencia
+const PRO_CACHE_VERSION = "97"; // v97: boton de idioma con el nombre completo, sin icono
 
 function proGetCache() {
   try {

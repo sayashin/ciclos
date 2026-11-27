@@ -21,7 +21,7 @@ function toggleIdioma() {
   const nuevoIdioma = typeof idioma !== "undefined" && idioma === "es" ? "en" : "es";
   if (typeof setIdioma === "function") setIdioma(nuevoIdioma);
   const btn = document.getElementById("btnIdioma");
-  if (btn) btn.textContent = nuevoIdioma === "es" ? "EN" : "ES";
+  if (btn && typeof textoBotonIdioma === "function") btn.textContent = textoBotonIdioma(nuevoIdioma);
 }
 
 // ─── Estado global ─────────────────────────────────────────────────────────

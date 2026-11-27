@@ -8,18 +8,18 @@
   <!-- Tipografías alojadas con la app, no pedidas a Google: así Ciclos no
        avisa de cada visita a un tercero y no se queda sin tipografía si la
        red del visitante bloquea ese dominio. -->
-  <link rel="stylesheet" href="fuentes.css?v=95">
+  <link rel="stylesheet" href="fuentes.css?v=97">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0d0d14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ciclos">
-  <link rel="stylesheet" href="styles.css?v=95">
+  <link rel="stylesheet" href="styles.css?v=97">
   <!-- Chart.js alojado con la app. Desde el CDN, cualquier bloqueador de
        publicidad o red que lo filtrara dejaba a Ciclos sin textos, sin
        bienvenida y sin análisis: analytics.js nombra Chart en su nivel
        superior y se cortaba ahí. -->
-  <script src="chart.umd.js?v=95"></script>
+  <script src="chart.umd.js?v=97"></script>
   <!-- Un error de JavaScript corta el resto del archivo en silencio: la app
        queda a medias y desde afuera parece que "un botón no anda". Esto lo
        muestra en pantalla en vez de esconderlo en la consola. Abriendo el
@@ -27,7 +27,7 @@
        ("Script error."), así que además se revisa hasta dónde llegó a
        ejecutarse cada archivo, que eso sí se puede saber siempre. -->
   <script>
-    window.CICLOS_VER = "95";
+    window.CICLOS_VER = "97";
     window.__ciclosErr = [];
     window.__ciclosDiag = function (msg) {
       window.__ciclosErr.push(msg);
@@ -77,8 +77,12 @@
       <h1>ciclos</h1>
       <div class="aviso" data-i18n="aviso">✱ Marcá solo lo más destacado. En escalas 1–3: 1 es leve, 3 es intenso.</div>
       <div class="date" id="fecha"></div>
-      <button id="btnIdioma" onclick="toggleIdioma()"
-        style="margin-top:0.5rem;background:transparent;border:1px solid var(--dim);border-radius:2px;color:var(--dim);font-family:'DM Mono',monospace;font-size:0.65rem;padding:0.25rem 0.6rem;cursor:pointer;letter-spacing:0.1em;">EN</button>
+      <!-- El texto lo escribe analytics.js con textoBotonIdioma(); acá va el
+           del arranque en castellano. La tipografía es Inter, la que la
+           página carga de verdad: 'DM Mono' no está entre las alojadas y
+           caía en la monoespaciada genérica del sistema. -->
+      <button id="btnIdioma" onclick="toggleIdioma()" title="cambiar idioma"
+        style="margin-top:0.5rem;background:transparent;border:1px solid var(--dim);border-radius:2px;color:var(--dim);font-family:'Inter',sans-serif;font-size:0.68rem;padding:0.3rem 0.7rem;cursor:pointer;letter-spacing:0.06em;">English</button>
     </div>
 
     <!-- CONCIENCIA -->
@@ -398,8 +402,8 @@
   <!-- El ?v= fuerza al navegador a traer la versión nueva al publicar.
        Sin esto los usuarios siguen viendo la anterior aunque el servidor
        ya tenga la actualizada. Subir el número en cada publicación. -->
-  <script src="analytics.js?v=95" defer></script>
-  <script src="script.js?v=95" defer></script>
+  <script src="analytics.js?v=97" defer></script>
+  <script src="script.js?v=97" defer></script>
   <!-- Modal análisis pro -->
   <div id="modal-pro" class="modal-overlay" style="display:none;">
     <div class="modal-container" style="max-width:700px;width:90%;">
@@ -435,8 +439,8 @@
         <div class="bienv-presenta">
           <!-- La tapa cambia con el idioma; analytics.js elige cuál según
                data-src-es / data-src-en. -->
-          <img src="libro.jpg?v=95" class="bienv-portada" width="300" height="480"
-            data-src-es="libro.jpg?v=95" data-src-en="libro2.jpg?v=95"
+          <img src="libro.jpg?v=97" class="bienv-portada" width="300" height="480"
+            data-src-es="libro.jpg?v=97" data-src-en="libro2.jpg?v=97"
             data-alt-es="Sabiduría Globalizada del s.XXI — Federico Sulimovich"
             data-alt-en="Globalized Wisdom of the XXI Century — Federico Sulimovich"
             alt="Sabiduría Globalizada del s.XXI — Federico Sulimovich">
@@ -458,7 +462,7 @@
         <button class="submit-btn" onclick="cerrarBienvenida()" id="bienv-btn">empezar</button>
         <!-- Sello de versión: si esto no dice lo que tiene que decir, el
              navegador está sirviendo archivos viejos de su caché. -->
-        <div class="bienv-sello">v95</div>
+        <div class="bienv-sello">v97</div>
       </div>
     </div>
   </div>
