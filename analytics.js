@@ -3599,7 +3599,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "97"; // v97: boton de idioma con el nombre completo, sin icono
+const PRO_CACHE_VERSION = "98"; // v98: el diario muestra la palabra escrita, no la raiz
 
 function proGetCache() {
   try {
@@ -5712,6 +5712,37 @@ function tokenizarNota(texto) {
     .filter((p) => p.length >= 3);
 }
 
+// La raíz sirve para agrupar ("todo"/"todos", "examen"/"exámenes") pero no
+// siempre es una palabra: "viernes" queda en "viern" y "dios" en "dio", y los
+// acentos y la ñ se pierden por el camino. Se agrupa por raíz y se muestra la
+// forma que la persona escribió de verdad: la más frecuente de cada raíz.
+function mapaSuperficie(textos) {
+  const cuenta = {};
+  for (const txt of textos) {
+    for (const bruta of String(txt || "").split(/\s+/)) {
+      const raiz = normalizarPalabra(bruta);
+      if (raiz.length < 3) continue;
+      const forma = bruta.toLowerCase().replace(/[^a-z0-9áéíóúüñ]/g, "");
+      if (!forma) continue;
+      if (!cuenta[raiz]) cuenta[raiz] = {};
+      cuenta[raiz][forma] = (cuenta[raiz][forma] || 0) + 1;
+    }
+  }
+  const mapa = {};
+  for (const [raiz, formas] of Object.entries(cuenta)) {
+    // Empate: gana la forma que coincide con la raíz, y si no el orden
+    // alfabético, para que no dependa de en qué orden se leyeron las notas.
+    const orden = Object.entries(formas).sort(
+      (a, b) =>
+        b[1] - a[1] ||
+        (a[0] === raiz ? -1 : b[0] === raiz ? 1 : 0) ||
+        a[0].localeCompare(b[0]),
+    );
+    mapa[raiz] = orden[0][0];
+  }
+  return mapa;
+}
+
 // Detecta el idioma de las notas por densidad de palabras vacías.
 function idiomaDeNotas(notas) {
   let es = 0, en = 0;
@@ -5831,6 +5862,11 @@ function calcularDiario(registros, scores) {
   const stop = lang === "en" ? STOPWORDS_EN : STOPWORDS_ES;
   const out = { nNotas, n, lang, cobertura: Math.round((nNotas / n) * 100) };
 
+  // Todo se cuenta y se cruza por raíz; `sup` solo traduce a la forma escrita
+  // en el momento de mostrar. Ningún conteo cambia.
+  const superficie = mapaSuperficie(conNota.map((x) => x.txt));
+  const sup = (p) => superficie[p] || p;
+
   // ── Etapa 1: metadatos. Cuándo y cuánto escribe ──
   const largos = conNota.map((x) => x.txt.length);
   largos.sort((a, b) => a - b);
@@ -5927,7 +5963,7 @@ function calcularDiario(registros, scores) {
       .filter(([, c]) => c >= DIARIO_MIN_APARICIONES)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 12);
-    if (top.length > 0) out.frecuentes = top.map(([p, c]) => ({ palabra: p, n: c }));
+    if (top.length > 0) out.frecuentes = top.map(([p, c]) => ({ palabra: sup(p), n: c }));
 
     // Vocabulario por estado: palabras propias de cada estado
     if (scores) {
@@ -5958,7 +5994,7 @@ function calcularDiario(registros, scores) {
             .filter((x) => x.lift >= 1.5)
             .sort((a, b) => b.lift - a.lift)
             .slice(0, 5);
-          if (props.length >= 2) vocabEstados.push({ estado: est, notas: d.notas, palabras: props.map((x) => x.p) });
+          if (props.length >= 2) vocabEstados.push({ estado: est, notas: d.notas, palabras: props.map((x) => sup(x.p)) });
         }
         if (vocabEstados.length > 0) out.vocabEstados = vocabEstados;
       }
@@ -5994,7 +6030,7 @@ function calcularDiario(registros, scores) {
         .filter((x) => x.lift >= 1.5)
         .sort((a, b) => b.lift - a.lift)
         .slice(0, 5);
-      if (props.length >= 2) cuadrantes.push({ cuadrante: c, notas: d.notas, palabras: props.map((x) => x.p) });
+      if (props.length >= 2) cuadrantes.push({ cuadrante: c, notas: d.notas, palabras: props.map((x) => sup(x.p)) });
     }
     if (cuadrantes.length > 0) out.vocabTension = cuadrantes;
   }
@@ -6027,7 +6063,7 @@ function calcularDiario(registros, scores) {
       }
       perfil.sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
       if (Math.abs(perfil[0].z) >= 0.5) {
-        indice.push({ palabra: p, n: idxs.length, top: perfil[0] });
+        indice.push({ palabra: sup(p), n: idxs.length, top: perfil[0] });
       }
     }
     indice.sort((a, b) => Math.abs(b.top.z) - Math.abs(a.top.z));
@@ -6096,7 +6132,7 @@ function calcularDiario(registros, scores) {
         .sort((a, b) => b.lift - a.lift)
         .slice(0, 5);
       if (cand.length >= 2) {
-        resultados.push({ id: obj.id, palabras: cand.map((x) => x.p), nDias: dias.length, nAntes });
+        resultados.push({ id: obj.id, palabras: cand.map((x) => sup(x.p)), nDias: dias.length, nAntes });
       }
     }
     if (resultados.length > 0) out.precursorasPorObjetivo = resultados;
