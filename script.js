@@ -520,6 +520,29 @@ function salirModoEdicion() {
   if (btnGuardar) btnGuardar.textContent = T[idioma].btnRegistrarDia;
 }
 
+// localStorage puede fallar: cuota llena, ventana privada, permisos del
+// navegador. Hasta ahora la excepción subía sin que nadie la viera y la app
+// igual decía "registrado". Para un programa cuyo patrimonio son los
+// registros, el silencio es lo peor posible: si no se guardó, hay que
+// enterarse en el momento, con el dato todavía en pantalla.
+function guardarRegistros(registros, dondeAvisar) {
+  try {
+    localStorage.setItem("ciclos", JSON.stringify(registros));
+    return true;
+  } catch (e) {
+    const txt = T[idioma].msgNoSeGuardo;
+    const msg = document.getElementById(dondeAvisar || "savedMsg");
+    if (msg) {
+      msg.textContent = "✗ " + txt;
+      msg.style.color = "var(--f1)";
+    } else {
+      alert(txt);
+    }
+    console.error("ciclos: no se pudo guardar", e);
+    return false;
+  }
+}
+
 // ─── Guardar día ───────────────────────────────────────────────────────────
 function guardarDia() {
   const entry = {
@@ -658,14 +681,14 @@ function guardarDia() {
     const idx = registros.findIndex((r) => r.ts === editandoTs);
     if (idx >= 0) registros[idx] = entry;
     else registros.push(entry);
-    localStorage.setItem("ciclos", JSON.stringify(registros));
+    if (!guardarRegistros(registros)) return;
     const msg = document.getElementById("savedMsg");
     msg.textContent = T[idioma].msgActualizado(hora);
     salirModoEdicion();
     setTimeout(() => (msg.textContent = ""), 3000);
   } else {
     registros.push(entry);
-    localStorage.setItem("ciclos", JSON.stringify(registros));
+    if (!guardarRegistros(registros)) return;
     const msg = document.getElementById("savedMsg");
     msg.textContent = T[idioma].msgRegistrado(hora) + estadoHoyTxt;
     setTimeout(() => (msg.textContent = ""), 8000);
@@ -713,16 +736,19 @@ function renderDiario() {
     return;
   }
 
+  // `esc` estaba declarada más abajo, después de usar `q` en innerHTML: lo que
+  // la persona escribe en el buscador entraba crudo al HTML.
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
   const filtradas = q
     ? conNota.filter((r) => String(r.nota).toLowerCase().includes(q))
     : conNota;
 
   if (filtradas.length === 0) {
-    out.innerHTML = `<div class="diario-vacio">${T[idioma].diarioSinResultados(q)}</div>`;
+    out.innerHTML = `<div class="diario-vacio">${T[idioma].diarioSinResultados(esc(q))}</div>`;
     return;
   }
 
-  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   let html = `<div class="diario-conteo">${T[idioma].diarioConteo(filtradas.length, conNota.length)}</div>`;
   for (const r of filtradas) {
     const f = new Date(String(r.ts).slice(0, 10) + "T12:00:00");
@@ -766,35 +792,14 @@ function mostrarResurfacing() {
 document.addEventListener("DOMContentLoaded", mostrarResurfacing);
 
 // ─── Modal espontáneo ──────────────────────────────────────────────────────
-let espState = {
-  pairs: Array(PAIRS.length)
-    .fill(null)
-    .map(() => ({ a: 0, b: 0 })),
-  origen: null,
-  cPos: 0,
-  cNeg: 0,
-  fAtr: 0,
-  fArm: 0,
-  fAvr: 0,
-  mGanancia: 0,
-  mPerdida: 0,
-  mSaludPlus: 0,
-  mSaludMinus: 0,
-  mCreacion: 0,
-  mCierre: 0,
-  mSanacion: 0,
-  mDano: 0,
-  mSurgir: 0,
-  mTerminar: 0,
-};
-
-function abrirEspontaneo() {
-  document.getElementById("modal-overlay").style.display = "block";
-  document.getElementById("modal-hora").textContent = new Date().toLocaleTimeString(
-    idioma === "en" ? "en-US" : "es-AR",
-    { hour: "2-digit", minute: "2-digit" },
-  );
-  espState = {
+// Las diez escalas materiales que el modal ofrece, en un solo lugar: el estado
+// inicial, el reset al abrir y el guardado salen todos de acá.
+const ESP_M = [
+  "mGanancia", "mPerdida", "mSaludPlus", "mSaludMinus", "mCreacion",
+  "mCierre", "mSanacion", "mDano", "mSurgir", "mTerminar",
+];
+function nuevoEspState() {
+  const s = {
     pairs: Array(PAIRS.length)
       .fill(null)
       .map(() => ({ a: 0, b: 0 })),
@@ -804,15 +809,22 @@ function abrirEspontaneo() {
     fAtr: 0,
     fArm: 0,
     fAvr: 0,
-    mGanancia: 0,
-    mPerdida: 0,
-    mSaludPlus: 0,
-    mSaludMinus: 0,
-    mNuevo: 0,
-    mSurgir: 0,
-    mTerminado: 0,
-    mTerminar: 0,
   };
+  for (const k of ESP_M) s[k] = 0;
+  return s;
+}
+let espState = nuevoEspState();
+
+function abrirEspontaneo() {
+  document.getElementById("modal-overlay").style.display = "block";
+  document.getElementById("modal-hora").textContent = new Date().toLocaleTimeString(
+    idioma === "en" ? "en-US" : "es-AR",
+    { hour: "2-digit", minute: "2-digit" },
+  );
+  // Este reset usaba los nombres viejos (mNuevo/mTerminado) y se comía cuatro
+  // campos nuevos que el modal sí ofrece. Se arma desde DEFAULTS_ESP_STATE,
+  // una sola fuente, para que no vuelvan a separarse.
+  espState = nuevoEspState();
   const nota = document.getElementById("espontaneo-nota");
   if (nota) nota.value = "";
   const espExp = document.getElementById("esp-exp");
@@ -965,20 +977,15 @@ function guardarEspontaneo() {
     fAtr: parseFloat(document.getElementById("esp-fAtr")?.value) || 0,
     fArm: parseFloat(document.getElementById("esp-fArm")?.value) || 0,
     fAvr: parseFloat(document.getElementById("esp-fAvr")?.value) || 0,
-    mGanancia: espState.mGanancia,
-    mPerdida: espState.mPerdida,
-    mSaludPlus: espState.mSaludPlus,
-    mSaludMinus: espState.mSaludMinus,
-    mNuevo: espState.mNuevo,
-    mSurgir: espState.mSurgir,
-    mTerminado: espState.mTerminado,
-    mTerminar: espState.mTerminar,
     pairs: espState.pairs.map((p, i) => ({ nombre: PAIRS[i], a: p.a, b: p.b })),
     origen: espState.origen,
   };
+  // Las diez, desde la misma lista que arma el modal: antes se escribían a
+  // mano y faltaban cuatro.
+  for (const k of ESP_M) entry[k] = espState[k] || 0;
   let registros = JSON.parse(localStorage.getItem("ciclos") || "[]");
   registros.push(entry);
-  localStorage.setItem("ciclos", JSON.stringify(registros));
+  if (!guardarRegistros(registros, "modal-saved")) return;
   const msg = document.getElementById("modal-saved");
   if (msg) {
     msg.textContent = T[idioma].msgMomentoRegistrado;
@@ -1053,10 +1060,14 @@ const DEFAULTS_ESP = {
   mPerdida: 0,
   mSaludPlus: 0,
   mSaludMinus: 0,
-  mNuevo: 0,
+  mCreacion: 0,
+  mCierre: 0,
+  mSanacion: 0,
+  mDano: 0,
   mSurgir: 0,
-  mTerminado: 0,
   mTerminar: 0,
+  mNuevo: 0,      // nombres viejos: se conservan solo para leer registros
+  mTerminado: 0,  // guardados antes del cambio de modelo
   pairs: Array(PAIRS.length)
     .fill(null)
     .map((_, i) => ({ nombre: PAIRS[i], a: 0, b: 0 })),
@@ -1269,14 +1280,38 @@ function importarDatos(event) {
       // Normalizar — completa campos faltantes y convierte tipos antiguos
       nuevos = nuevos.map((r) => normalizarRegistro(r));
 
+      // El archivo puede traer duplicados adentro suyo: antes solo se
+      // comparaba contra lo ya guardado, así que dos filas con el mismo
+      // timestamp entraban las dos.
+      const vistos = new Set();
+      let dupTs = 0;
+      nuevos = nuevos.filter((r) => {
+        if (vistos.has(r.ts)) { dupTs++; return false; }
+        vistos.add(r.ts);
+        return true;
+      });
+      // Dos registros diarios de la misma fecha con horas distintas no son un
+      // duplicado exacto y pueden ser legítimos, así que no se borra ninguno:
+      // se avisa, porque el motor cuenta un día por observación.
+      const porFecha = {};
+      for (const r of nuevos) {
+        if (r.tipo !== "dia") continue;
+        const f = String(r.ts).slice(0, 10);
+        porFecha[f] = (porFecha[f] || 0) + 1;
+      }
+      const fechasRepetidas = Object.values(porFecha).filter((k) => k > 1).length;
+      const avisoDup =
+        (dupTs ? T[idioma].msgImportDupTs(dupTs) : "") +
+        (fechasRepetidas ? T[idioma].msgImportMismoDia(fechasRepetidas) : "");
+
       const existentes = JSON.parse(localStorage.getItem("ciclos") || "[]");
       let total;
       if (existentes.length === 0) {
         // No hay datos previos — importar directo
         total = nuevos.sort((a, b) => new Date(a.ts) - new Date(b.ts));
-        localStorage.setItem("ciclos", JSON.stringify(total));
+        if (!guardarRegistros(total)) return;
         const msg = document.getElementById("savedMsg");
-        msg.textContent = T[idioma].msgImportados(nuevos.length, total.length);
+        msg.textContent = T[idioma].msgImportados(nuevos.length, total.length) + avisoDup;
         msg.style.color = "var(--m1)";
         setTimeout(() => { msg.textContent = ""; }, 4000);
       } else {
@@ -1288,18 +1323,18 @@ function importarDatos(event) {
         );
         if (reemplazar) {
           total = nuevos.sort((a, b) => new Date(a.ts) - new Date(b.ts));
-          localStorage.setItem("ciclos", JSON.stringify(total));
+          if (!guardarRegistros(total)) return;
           const msg = document.getElementById("savedMsg");
-          msg.textContent = `✓ reemplazado — ${total.length} registros`;
+          msg.textContent = `✓ reemplazado — ${total.length} registros` + avisoDup;
           msg.style.color = "var(--m1)";
           setTimeout(() => { msg.textContent = ""; }, 4000);
         } else {
           const tsExistentes = new Set(existentes.map((r) => r.ts));
           const sinDuplicar = nuevos.filter((r) => r.ts && !tsExistentes.has(r.ts));
           total = [...existentes, ...sinDuplicar].sort((a, b) => new Date(a.ts) - new Date(b.ts));
-          localStorage.setItem("ciclos", JSON.stringify(total));
+          if (!guardarRegistros(total)) return;
           const msg = document.getElementById("savedMsg");
-          msg.textContent = T[idioma].msgImportados(sinDuplicar.length, total.length);
+          msg.textContent = T[idioma].msgImportados(sinDuplicar.length, total.length) + avisoDup;
           msg.style.color = "var(--m1)";
           setTimeout(() => { msg.textContent = ""; }, 4000);
         }

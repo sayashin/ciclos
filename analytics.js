@@ -115,6 +115,13 @@ const T = {
     labelCNegInput: "negativos (descuidar · imperfección · disociación)",
     grafCExtra: "variables adicionales (0–3)",
     masDetalles: "más detalles",
+    sinValidar: "datos insuficientes para validar",
+    predNoMedida: "no se pudo medir todavía",
+    predProvisional: "predicción provisional, sin validar",
+    bandaSinCalibrar:
+      "Banda orientativa: todavía no hay suficientes días para estimar cuánto cubre de verdad.",
+    bandaEventos:
+      "En F2 y M2 la banda es el rango de lo que suele pasar, no un margen de error.",
     tituloF: "Fuerza",
     sectionSubF: "F · fuerza · sentimiento",
     grafF1: "gráfico 1 — expansión ↔ concentración",
@@ -302,11 +309,17 @@ const T = {
     diarioMomento: "momento",
     resurfacingMsg: (dias, texto) => `hace ${dias} días escribiste: «${texto}»`,
     msgImportados: (n, total) => `✓ importados ${n} registros nuevos (${total} total)`,
+    msgImportDupTs: (k) =>
+      ` · ${k} repetido${k !== 1 ? "s" : ""} dentro del archivo, omitido${k !== 1 ? "s" : ""}`,
+    msgImportMismoDia: (k) =>
+      ` · atención: ${k} fecha${k !== 1 ? "s" : ""} con más de un registro diario`,
     msgErrorImportar: "error al importar",
     msgMomentoRegistrado: "✓ momento registrado",
     btnEditarUltimo: "editar último registro",
     btnActualizarRegistro: "actualizar registro",
     msgActualizado: (time) => `✓ actualizado — ${time}`,
+    msgNoSeGuardo:
+      "NO se pudo guardar. El navegador rechazó el almacenamiento: puede estar lleno, o estás en una ventana privada. Exportá tus datos antes de cerrar.",
     modoEdicion: (fecha) => `editando: ${fecha}`,
     warnSlotOcupado:
       "ya seleccionaste uno para esta posición, cambiá el slot o deseleccioná el anterior",
@@ -384,6 +397,13 @@ const T = {
     labelCNegInput: "negative (neglect / wear / dissociation)",
     grafCExtra: "additional variables (0–3)",
     masDetalles: "more details",
+    sinValidar: "not enough data to validate",
+    predNoMedida: "could not be measured yet",
+    predProvisional: "provisional prediction, not validated",
+    bandaSinCalibrar:
+      "Rough band: there are not enough days yet to estimate how much it actually covers.",
+    bandaEventos:
+      "In F2 and M2 the band is the range of what usually happens, not a margin of error.",
     tituloF: "Force",
     sectionSubF: "F · strength · feeling",
     grafF1: "chart 1 — expansion ↔ concentration",
@@ -575,11 +595,16 @@ const T = {
     diarioMomento: "moment",
     resurfacingMsg: (dias, texto) => `${dias} days ago you wrote: «${texto}»`,
     msgImportados: (n, total) => `✓ imported ${n} new records (${total} total)`,
+    msgImportDupTs: (k) => ` · ${k} duplicate${k !== 1 ? "s" : ""} inside the file, skipped`,
+    msgImportMismoDia: (k) =>
+      ` · heads up: ${k} date${k !== 1 ? "s" : ""} with more than one daily record`,
     msgErrorImportar: "error importing",
     msgMomentoRegistrado: "✓ moment logged",
     btnEditarUltimo: "edit last record",
     btnActualizarRegistro: "update record",
     msgActualizado: (time) => `✓ updated — ${time}`,
+    msgNoSeGuardo:
+      "NOT saved. The browser refused storage: it may be full, or you are in a private window. Export your data before closing.",
     modoEdicion: (fecha) => `editing: ${fecha}`,
     warnSlotOcupado:
       "you already selected one for this position — change the slot or deselect the previous one",
@@ -823,18 +848,70 @@ function mean(arr) {
 function clamp(v, lo, hi) {
   return Math.min(hi, Math.max(lo, v));
 }
+// Las escalas de intensidad van de 0 a 3. Un registro importado a mano, o
+// editado en el CSV, puede traer un 4, texto o nada: sin acotar, pctNormal[4]
+// es undefined y un solo valor malo convierte en NaN la media, las
+// correlaciones, los gráficos y las predicciones de toda la serie.
+function nivel(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? clamp(Math.round(n), 0, 3) : 0;
+}
+// Horas del día: 0 a 24.
+function horas(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? clamp(n, 0, 24) : 0;
+}
+// Lo mismo para los campos declarados en porcentaje: `"abc" || 0` devuelve
+// "abc", que es verdadero, y de ahí en adelante todo es NaN.
+function pct(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? clamp(n, 0, 100) : 0;
+}
 function to100(x03) {
-  return (x03 / 3) * 100;
+  return (nivel(x03) / 3) * 100;
+}
+
+// Dos registros del mismo día que son idénticos salvo por el timestamp son el
+// mismo día anotado dos veces — vienen de versiones anteriores o de
+// importaciones viejas, antes de que existiera el control de duplicados. No
+// se borra nada del almacenamiento: se ignora el segundo al leer, que es
+// reversible y no toca los datos de nadie. El motor cuenta un día por
+// observación, así que un día repetido pesa doble en todo lo que sigue.
+function dedupDias(regs) {
+  const vistos = new Map();
+  const out = [];
+  let repetidos = 0;
+  for (const r of regs) {
+    if (r.tipo !== "dia") {
+      out.push(r);
+      continue;
+    }
+    const fecha = String(r.ts).slice(0, 10);
+    const { ts, ...sinTs } = r;
+    const firma = fecha + "|" + JSON.stringify(sinTs);
+    if (vistos.has(firma)) {
+      repetidos++;
+      continue;
+    }
+    vistos.set(firma, true);
+    out.push(r);
+  }
+  if (repetidos) {
+    out.diasRepetidos = repetidos;
+    try {
+      console.debug(`[ciclos] ${repetidos} día(s) repetido(s) ignorado(s) al leer`);
+    } catch {}
+  }
+  return out;
 }
 
 function obtenerRegistros() {
   const raw = JSON.parse(localStorage.getItem("ciclos") || "[]");
   // Normalizar en lectura para compatibilidad con registros anteriores
   // normalizarRegistro está definida en script.js y es global
-  if (typeof normalizarRegistro === "function") {
-    return raw.map((r) => normalizarRegistro(r));
-  }
-  return raw;
+  const norm =
+    typeof normalizarRegistro === "function" ? raw.map((r) => normalizarRegistro(r)) : raw;
+  return dedupDias(norm);
 }
 
 function obtenerRegistrosDiariosFiltrados() {
@@ -1030,8 +1107,8 @@ function calcularScores(registros) {
     const nEsp = esps.length;
 
     // ── C1: Sujeto ↔ Objeto — Objeto arriba (+), Sujeto abajo (−) ──
-    const suj = r.cSujeto || 0,
-      mun = r.cMundo || 0;
+    const suj = pct(r.cSujeto),
+      mun = pct(r.cMundo);
     const totSM = suj + mun || 1;
     // Cada variable marcada agrega 11 puntos al lado correspondiente, luego se normaliza
     const _mCreacion = r.mCreacion || (r.mNuevo ? 1 : 0);
@@ -1068,36 +1145,36 @@ function calcularScores(registros) {
     c1bajo[i] = -(suj / totSM) * 100; // e.g. 30% sujeto → -30
 
     // ── C2: Pensamientos ── igual que C1: ajustar pos/neg y renormalizar
-    const pos = r.cPos || 0,
-      neg = r.cNeg || 0;
+    const pos = pct(r.cPos),
+      neg = pct(r.cNeg);
     const totPN = pos + neg || 1;
     // Normales: 11%/22%/33% por nivel; Belleza/Rencor: 15%/25%/35%
     const pctNormal = [0, 0.11, 0.22, 0.33];
     const pctExtra  = [0, 0.15, 0.25, 0.35];
     const posAdj = pos +
-      (pctNormal[r.cAciertos || 0] +
-       pctNormal[r.cDestacaBueno || 0] +
-       pctNormal[r.cIdeasMejoraSelf || 0] +
-       pctNormal[r.cIdeasMejoraMundo || 0] +
-       pctExtra[r.cDestacaBelleza || 0]) * pos;
+      (pctNormal[nivel(r.cAciertos)] +
+       pctNormal[nivel(r.cDestacaBueno)] +
+       pctNormal[nivel(r.cIdeasMejoraSelf)] +
+       pctNormal[nivel(r.cIdeasMejoraMundo)] +
+       pctExtra[nivel(r.cDestacaBelleza)]) * pos;
     const negAdj = neg +
-      (pctNormal[r.cErrores || 0] +
-       pctNormal[r.cPreocupado || 0] +
-       pctNormal[r.cIdeasInferioridad || 0] +
-       pctNormal[r.cCriticaMundo || 0] +
-       pctExtra[r.cRencor || 0]) * neg;
+      (pctNormal[nivel(r.cErrores)] +
+       pctNormal[nivel(r.cPreocupado)] +
+       pctNormal[nivel(r.cIdeasInferioridad)] +
+       pctNormal[nivel(r.cCriticaMundo)] +
+       pctExtra[nivel(r.cRencor)]) * neg;
     const totAdjC2 = posAdj + negAdj || 1;
-    const contemp = (r.cContemplativo || 0) / 3;
+    const contemp = nivel(r.cContemplativo) / 3;
     const contempModif = contemp * 0.33; // 11%/22%/33% de freno
     let c2 = (posAdj / totAdjC2 - negAdj / totAdjC2) * 100 * (1 - contempModif);
     series[1][i] = clamp(c2, -100, 100);
 
     // ── F1: Expansión ↔ Concentración ──
-    const exp = r.fExp || 0,
-      con = r.fCon || 0;
+    const exp = pct(r.fExp),
+      con = pct(r.fCon);
     const totEC = exp + con || 1;
-    const fuerzaN = ((r.fFuerza || 0) / 3) * 100;
-    const impotN = ((r.fImpotencia || 0) / 3) * 100;
+    const fuerzaN = to100(r.fFuerza);
+    const impotN = to100(r.fImpotencia);
     const penalCon = con / totEC > 0.7 ? (con / totEC - 0.7) * 100 : 0;
     let f1score = (exp / totEC - con / totEC) * 100 + (fuerzaN - impotN - penalCon) * 0.5;
 
@@ -1111,9 +1188,9 @@ function calcularScores(registros) {
     series[2][i] = clamp(f1score, -100, 100);
 
     // ── F2: Curva emocional ──
-    const atr = r.fAtr || 0,
-      arm = r.fArm || 0,
-      avr = r.fAvr || 0;
+    const atr = pct(r.fAtr),
+      arm = pct(r.fArm),
+      avr = pct(r.fAvr);
     const totAAA = atr + arm + avr || 1;
     const armoniaFactor = 1 - (arm / totAAA) * 0.6;
     // Línea principal = dirección afectiva; sentimientos = marcadores scatter
@@ -1150,15 +1227,25 @@ function calcularScores(registros) {
     // Relajado pondera las horas libres (24-S-A) como descanso implícito
     // Inercia achata el score hacia 0
     {
-      const S   = r.sueno      || 0;
-      const A   = r.actividad  || 0;
-      const R   = r.descanso   || 0;
-      const v   = r.mEsforzado || 0;  // 0-3
-      const rel = r.mRelajado  || 0;  // 0-3
-      const ine = r.mInercia   || 0;  // 0-3
+      // Horas: un día tiene 24, y `"abc" || 0` devuelve "abc", que es
+      // verdadero y envenena todo lo que sigue.
+      const S   = horas(r.sueno);
+      const A   = horas(r.actividad);
+      const R   = horas(r.descanso);
+      const v   = nivel(r.mEsforzado);  // 0-3
+      const rel = nivel(r.mRelajado);   // 0-3
+      const ine = nivel(r.mInercia);    // 0-3
       const wa  = 0.5;   // actividad pesa la mitad que sueño
       const wr  = 0.25;  // descanso despierto pesa la mitad que actividad
-      const div = 12;    // 12h = 50 puntos en cada lado
+      // DECIDIDO: queda así. Acá había dos comentarios que se contradecían:
+      // este decía "12h = 50 puntos" y el de abajo "12h = 100 puntos". Lo que
+      // el código hace es lo segundo: (raw/12)*100. No era un error de
+      // implementación sino una pregunta sobre el modelo, y cambiarla movería
+      // todos los gráficos históricos, los umbrales y la clasificación de
+      // estados. M1 nunca satura (rango observado -67 a +71 en 232 días), así
+      // que la elección no cambia ningún resultado. No tocar sin volver a
+      // medir el rango primero.
+      const div = 12;
 
       const L = Math.max(24 - S - A, 0); // horas libres (ni sueño ni actividad)
 
@@ -1189,13 +1276,29 @@ function calcularScores(registros) {
     const mCierre =
       r.mCierre ||
       (typeof r.mTerminado === "boolean" ? (r.mTerminado ? 1 : 0) : r.mTerminado || 0);
+    // Ausente no es cero. Sanación y daño son preguntas que el programa no
+    // hacía antes: en los registros de esa época los campos no existen, y
+    // tratarlos como "no, no ayudé a nadie" comprime M2 contra el centro. Se
+    // distingue el campo ausente del campo contestado en cero.
+    const sanPreguntado = r.mSanacion !== undefined && r.mSanacion !== null && r.mSanacion !== "";
+    const danoPreguntado = r.mDano !== undefined && r.mDano !== null && r.mDano !== "";
+    const sanDisponible = sanPreguntado || danoPreguntado;
     const mSanacion = r.mSanacion || 0;
     const mDano = r.mDano || 0;
     const mSurgir = typeof r.mSurgir === "boolean" ? (r.mSurgir ? 1 : 0) : r.mSurgir || 0;
     const mTerminar =
       typeof r.mTerminar === "boolean" ? (r.mTerminar ? 1 : 0) : r.mTerminar || 0;
-    // Suma máx de pesos: 1.0+0.8+0.6+0.3+0.3 = 3.0 → normalizar para que todo al 3 = ±100
-    const M2_MAX = 3.0;
+    // Suma máx de pesos por lado: 1.0+0.8+0.8+0.3+0.3 = 3.2 en los dos.
+    // Los cuatro pares pesan ahora lo mismo de los dos lados (1.0, 0.8, 0.8,
+    // 0.3, 0.3), así que ambos extremos suman 3.2 y la escala llega a +100 y
+    // a -100 sin recortar nada. Antes cerrar y ver morir pesaban 0.2 contra
+    // los 0.3 de crear y ver nacer: el máximo positivo daba 106.67 y se
+    // cortaba en 100.
+    const M2_MAX = 3.2;
+    // El divisor es el máximo que ESE día podía alcanzar con las preguntas
+    // que se hicieron. Para un historial entero anterior a sanación/daño, el
+    // 3.2 fijo achicaba toda la escala un 25%.
+    const m2Max = sanDisponible ? M2_MAX : M2_MAX - 0.8;
     series[5][i] = clamp(
       (to100(r.mGanancia || 0) * 1.0 -
         to100(r.mPerdida || 0) * 1.0 +
@@ -1207,9 +1310,9 @@ function calcularScores(registros) {
         // su costo propio (consecuencias futuras para quien lo hace)
         to100(mCreacion) * 0.3 + // crear/iniciar: leve positivo
         to100(mSurgir) * 0.3 - // ver nacer: positivo objeto
-        to100(mCierre) * 0.2 - // completar: leve negativo (todo cierre es un fin)
-        to100(mTerminar) * 0.2) / // ver morir: leve negativo objeto
-        M2_MAX,
+        to100(mCierre) * 0.3 - // completar: leve negativo (todo cierre es un fin)
+        to100(mTerminar) * 0.3) / // ver morir: leve negativo objeto
+        m2Max,
       -100,
       100,
     );
@@ -1224,12 +1327,12 @@ function calcularScores(registros) {
 
   // C2 banda: % positivo y % negativo reales
   const c2alto = registros.map(r => {
-    const pos = r.cPos || 0, neg = r.cNeg || 0;
+    const pos = pct(r.cPos), neg = pct(r.cNeg);
     const tot = pos + neg || 1;
     return (pos / tot) * 100;
   });
   const c2bajo = registros.map(r => {
-    const pos = r.cPos || 0, neg = r.cNeg || 0;
+    const pos = pct(r.cPos), neg = pct(r.cNeg);
     const tot = pos + neg || 1;
     return -((neg / tot) * 100);
   });
@@ -1238,12 +1341,12 @@ function calcularScores(registros) {
 
   // F1 banda: % expansión y % concentración reales
   const f1alto = registros.map(r => {
-    const exp = r.fExp || 0, con = r.fCon || 0;
+    const exp = pct(r.fExp), con = pct(r.fCon);
     const tot = exp + con || 1;
     return (exp / tot) * 100;
   });
   const f1bajo = registros.map(r => {
-    const exp = r.fExp || 0, con = r.fCon || 0;
+    const exp = pct(r.fExp), con = pct(r.fCon);
     const tot = exp + con || 1;
     return -((con / tot) * 100);
   });
@@ -1254,26 +1357,247 @@ function calcularScores(registros) {
 
 // ─── Pipeline ACF → Fourier → Sinusoidal ─────────────────────────────────
 
+// Pone la serie sobre un calendario corrido, con null en los días sin
+// registro. Antes los registros se usaban como si fueran consecutivos: quien
+// anota día por medio tenía "un ciclo de 7 registros" leído como 7 días,
+// cuando en el calendario son 14. El null es explícito a propósito — el cero
+// significa otra cosa dentro del modelo y no se puede usar para tapar huecos.
+function serieCalendario(serie, fechas) {
+  if (!fechas || fechas.length !== serie.length || !serie.length) return serie;
+  const dia = 86400000;
+  const d0 = new Date(fechas[0]).setHours(0, 0, 0, 0);
+  const dN = new Date(fechas[fechas.length - 1]).setHours(0, 0, 0, 0);
+  const largo = Math.round((dN - d0) / dia) + 1;
+  const out = Array(largo).fill(null);
+  for (let i = 0; i < serie.length; i++) {
+    const k = Math.round((new Date(fechas[i]).setHours(0, 0, 0, 0) - d0) / dia);
+    if (k >= 0 && k < largo) out[k] = serie[i];
+  }
+  // Siempre se devuelve el calendario armado, aunque no haya quedado ninguna
+  // casilla vacía: si dos registros caen el mismo día, la lista original
+  // tiene un elemento de más y las posiciones dejan de ser días. Comparar
+  // longitudes, o mirar si hay huecos, no alcanzaba para notarlo.
+  return out;
+}
+
+// Cuando no se pudo validar ningún modelo hay que decirlo, no fingir que
+// alguno ganó.
+function textoSinValidar() {
+  try {
+    return T[idioma].sinValidar;
+  } catch {
+    return "datos insuficientes para validar";
+  }
+}
+
+// Días transcurridos desde el primer registro, uno por observación. Sin
+// fechas, cae a las posiciones, que es lo correcto cuando no hay huecos.
+function diasDesdeInicio(fechas, n) {
+  if (!fechas || fechas.length !== n) return null;
+  const dia = 86400000;
+  const d0 = new Date(fechas[0]).setHours(0, 0, 0, 0);
+  return fechas.map((f) => Math.round((new Date(f).setHours(0, 0, 0, 0) - d0) / dia));
+}
+
+// Rellena huecos por interpolación lineal, solo para el análisis espectral.
+// Devuelve null si faltan demasiados días como para que el espectro signifique
+// algo.
+function paraEspectro(cal, maxHuecos = 1 / 3) {
+  const faltan = cal.filter((v) => v === null || v === undefined).length;
+  if (!faltan) return cal;
+  if (faltan / cal.length > maxHuecos) return null;
+  const out = cal.slice();
+  let i = 0;
+  while (i < out.length) {
+    if (out[i] !== null && out[i] !== undefined) { i++; continue; }
+    let j = i;
+    while (j < out.length && (out[j] === null || out[j] === undefined)) j++;
+    const antes = i > 0 ? out[i - 1] : null;
+    const despues = j < out.length ? out[j] : null;
+    for (let k = i; k < j; k++) {
+      if (antes === null && despues === null) out[k] = 0;
+      else if (antes === null) out[k] = despues;
+      else if (despues === null) out[k] = antes;
+      else out[k] = antes + ((despues - antes) * (k - i + 1)) / (j - i + 1);
+    }
+    i = j;
+  }
+  return out;
+}
+
+// ACF que tolera huecos: cada lag se calcula solo con los pares donde hay dato
+// en las dos puntas, y se centra con la media de los presentes. Si a un lag le
+// quedan menos de 10 pares, no se afirma nada para ese lag.
+// UN SOLO estimador, con o sin huecos. Antes había dos: la autocorrelación
+// clásica (covarianza dividida por n y por la varianza total) cuando la serie
+// estaba completa, y Pearson por pares cuando faltaba aunque fuera un día.
+// No son equivalentes, y la diferencia saltaba a la vista: en una onda
+// perfecta de 14 días, quitar UNA observación movía el lag 42 de 0.767 a
+// 1.000 — no porque cambiara la serie, sino porque cambiaba la fórmula.
+// Queda Pearson sobre los pares válidos de cada lag, que es el mismo cálculo
+// en los dos casos y está acotado en [-1, 1].
 function calcularACF(serie, maxLag) {
   const n = serie.length;
-  const mu = mean(serie);
-  const varianza = serie.reduce((s, x) => s + (x - mu) ** 2, 0) / n;
-  if (varianza === 0) return Array(maxLag).fill(0);
+  const pres = serie.filter((v) => v !== null && v !== undefined);
+  if (pres.length < 10) return Array(maxLag).fill(0);
+  // Correlación de Pearson sobre los pares válidos de CADA lag, con su propia
+  // media y su propia varianza en cada punta. Antes la covarianza se contaba
+  // sobre los pares pero se dividía por la varianza de TODAS las
+  // observaciones: dos normalizaciones distintas, y el resultado se escapaba
+  // de 1 (medido: 64 de 100 series con 40% de huecos, máximo 1.188). Así,
+  // por Cauchy-Schwarz, queda acotado en [-1, 1] por construcción.
   const acf = [];
+  const pares = [];
   for (let lag = 1; lag <= maxLag; lag++) {
-    let cov = 0;
-    for (let t = 0; t < n - lag; t++) cov += (serie[t] - mu) * (serie[t + lag] - mu);
-    acf.push(cov / (n * varianza));
+    const xs = [], ys = [];
+    for (let t = 0; t < n - lag; t++) {
+      const a = serie[t], b = serie[t + lag];
+      if (a === null || a === undefined || b === null || b === undefined) continue;
+      xs.push(a);
+      ys.push(b);
+    }
+    pares.push(xs.length);
+    if (xs.length < 10) { acf.push(0); continue; }
+    const mx = mean(xs), my = mean(ys);
+    let num = 0, sx = 0, sy = 0;
+    for (let i = 0; i < xs.length; i++) {
+      const dx = xs[i] - mx, dy = ys[i] - my;
+      num += dx * dy;
+      sx += dx * dx;
+      sy += dy * dy;
+    }
+    acf.push(sx > 0 && sy > 0 ? num / Math.sqrt(sx * sy) : 0);
   }
+  // Cuántos pares sostienen cada lag: con huecos no son n, y la banda de
+  // significación tiene que mirarlos.
+  acf.pares = pares;
   return acf;
 }
 
+// Cuantil normal bilateral: el z tal que P(|Z| > z) = p. Aproximación de
+// Acklam, error < 1e-9 — suficiente y sin dependencias.
+function zBilateral(p) {
+  const q = 1 - p / 2;
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687,
+             138.3577518672690, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866,
+             66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838,
+             -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996,
+             3.754408661907416];
+  const plow = 0.02425;
+  let x;
+  if (q < plow) {
+    const u = Math.sqrt(-2 * Math.log(q));
+    x = (((((c[0] * u + c[1]) * u + c[2]) * u + c[3]) * u + c[4]) * u + c[5]) /
+        ((((d[0] * u + d[1]) * u + d[2]) * u + d[3]) * u + 1);
+  } else if (q <= 1 - plow) {
+    const u = q - 0.5, r = u * u;
+    x = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * u /
+        (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  } else {
+    const u = Math.sqrt(-2 * Math.log(1 - q));
+    x = -(((((c[0] * u + c[1]) * u + c[2]) * u + c[3]) * u + c[4]) * u + c[5]) /
+         ((((d[0] * u + d[1]) * u + d[2]) * u + d[3]) * u + 1);
+  }
+  return Math.abs(x);
+}
+
+// Un lag con correlación alta no es un ciclo. Hacen falta dos cosas más:
+//
+//  1. Que sea un PICO de la ACF, no la cola de una tendencia. Una serie que
+//     sube todo el tiempo tiene correlación altísima a 5, 6 y 7 días sin
+//     repetir nada; la batería sintética reportaba "ciclo de 5d" para una
+//     recta y para un cambio de régimen.
+//  2. Si la correlación es NEGATIVA, el lag no es el período: es medio
+//     período. Una onda de 14 días se anticorrela a 7 (r=-0.91) y el motor
+//     devolvía 7. El período real es el doble, y solo vale si a 2·lag hay
+//     correlación positiva que lo confirme.
+//
+// `corr` se conserva con su signo — una anticorrelación es información — pero
+// `periodo` ya viene interpretado, y es null cuando no se puede afirmar.
 function lagsSignificativos(acf, n) {
-  const umbral = 2 / Math.sqrt(n);
-  return acf
-    .map((v, i) => ({ lag: i + 1, corr: v }))
-    .filter((x) => Math.abs(x.corr) > umbral)
-    .sort((a, b) => Math.abs(b.corr) - Math.abs(a.corr));
+  // La banda clásica 2/√n es para UN lag mirado de antemano. Acá se miran
+  // hasta 45, así que por azar siempre hay dos o tres que la superan: el ruido
+  // puro devolvía "ciclo de 16 días". Se corrige por la cantidad de lags
+  // probados (Bonferroni sobre la normal), que sube la banda de 0.15 a 0.24
+  // con 180 días y deja el ruido afuera.
+  const m = Math.max(1, acf.length);
+  const z = zBilateral(0.05 / m);
+  // La banda de CADA lag depende de cuántos pares lo sostienen: con huecos no
+  // son los mismos en todos. Un solo umbral general trataba igual a un lag
+  // apoyado en 150 pares y a uno apoyado en 12.
+  const umbralDe = (i) => {
+    const nLag = acf.pares ? acf.pares[i] : n;
+    return nLag >= 10 ? z / Math.sqrt(nLag) : Infinity;
+  };
+
+  // Tercera condición: para que haya ciclo, la ACF tiene que BAJAR a negativo
+  // antes del pico — ese es el valle de la oscilación. Una tendencia o un
+  // cambio de régimen dan correlaciones altísimas pero que solo decaen, sin
+  // cruzar nunca el cero: medido sobre la batería, un escalón no baja de 0.60
+  // y una recta de 0.65, mientras que un ritmo semanal llega a -0.33 y una
+  // onda de 14 días a -0.91. Cada punto se compara con SU banda.
+  const oscila = (lag) => {
+    for (let k = 0; k < lag && k < acf.length; k++) {
+      if (acf[k] < -umbralDe(k)) return true;
+    }
+    return false;
+  };
+
+  const esPico = (i) =>
+    Math.abs(acf[i]) >= Math.abs(acf[i - 1] ?? -Infinity) &&
+    Math.abs(acf[i]) >= Math.abs(acf[i + 1] ?? -Infinity);
+
+  const candidatos = acf
+    .map((v, i) => {
+      const lag = i + 1;
+      // Con huecos, cada lag se apoya en una cantidad distinta de pares.
+      const nLag = acf.pares ? acf.pares[i] : n;
+      const umbralLag = umbralDe(i);
+      let periodo = null;
+      if (v > 0) {
+        periodo = lag;
+      } else {
+        // Confirmación a 2·lag: tiene que haber repetición positiva real, y
+        // se mide con la banda de ESE lag, no con la general.
+        const j = 2 * lag - 1;
+        if (j < acf.length && acf[j] > umbralDe(j)) periodo = 2 * lag;
+      }
+      return { lag, corr: v, periodo, pico: esPico(i), nPares: nLag, umbralLag };
+    })
+    .filter((x) => Math.abs(x.corr) > x.umbralLag && x.pico && x.periodo !== null && oscila(x.lag));
+
+  return sinArmonicos(candidatos);
+}
+
+// Una onda de 14 días también se repite a los 28 y a los 42, y con huecos un
+// armónico puede salir más fuerte que el fundamental: ordenando por magnitud,
+// el motor devolvía 42 para un ciclo de 14. El fundamental es el período más
+// corto que explica a los demás, así que un candidato que sea múltiplo entero
+// de otro más corto y ya aceptado se descarta. No se asume que el más corto
+// siempre gana: para descartar a 28 tiene que existir el 14 con evidencia
+// propia.
+function sinArmonicos(cands) {
+  const porPeriodo = new Map();
+  for (const c of cands) {
+    const prev = porPeriodo.get(c.periodo);
+    if (!prev || Math.abs(c.corr) > Math.abs(prev.corr)) porPeriodo.set(c.periodo, c);
+  }
+  const unicos = [...porPeriodo.values()].sort((a, b) => a.periodo - b.periodo);
+  const base = [];
+  for (const c of unicos) {
+    const esArmonico = base.some((f) => {
+      const k = c.periodo / f.periodo;
+      // Múltiplo entero (2x, 3x, 4x...) con una tolerancia de un día, que es
+      // el error que meten los huecos.
+      const kr = Math.round(k);
+      return kr >= 2 && Math.abs(c.periodo - kr * f.periodo) <= 1;
+    });
+    if (!esArmonico) base.push(c);
+  }
+  return base.sort((a, b) => Math.abs(b.corr) - Math.abs(a.corr));
 }
 
 function dft(serie) {
@@ -1310,25 +1634,34 @@ function frecuenciasDominantes(fourier, n, maxFreqs = 3) {
 // Elimina drift de fase por n/k no ser entero exacto
 function snapPeriodo(p, lags) {
   for (const L of lags) {
-    if (Math.abs(p - L.lag) <= 0.5) return L.lag;
-    if (Math.abs(p - 2 * L.lag) <= 0.7) return 2 * L.lag;
-    if (Math.abs(p - 4 * L.lag) <= 1.2) return 4 * L.lag;
+    const P = L.periodo ?? L.lag;
+    if (Math.abs(p - P) <= 0.5) return P;
+    if (Math.abs(p - 2 * P) <= 0.7) return 2 * P;
+    if (Math.abs(p - 4 * P) <= 1.2) return 4 * P;
   }
   return Math.round(p);
 }
 
 // Ajuste armónico multiharmónico por mínimos cuadrados (LS + Ridge)
 // Modelo: y(t) = c + Σ_j [ a_j*sin(2πt/P_j) + b_j*cos(2πt/P_j) ]
-function ajusteArmonico(serie, periodos, lambda = 0.01) {
+// `tiempos` son los días transcurridos desde el primer registro. Sin eso, el
+// ajuste usaba la POSICIÓN del registro como tiempo: el motor descubría un
+// período medido en días del calendario y después ajustaba la sinusoide
+// contando registros. Con 31 días faltantes de 180, el error de predicción se
+// multiplicaba por ocho aunque el período detectado fuera correcto.
+// Trabajando con el tiempo real no hace falta inventar valores: se ajusta
+// sobre las observaciones que existen, cada una en su día.
+function ajusteArmonico(serie, periodos, lambda = 0.01, tiempos) {
   const n = serie.length;
+  const T = tiempos && tiempos.length === n ? tiempos : serie.map((_, i) => i);
   const m = periodos.length;
   const ncols = 1 + 2 * m;
   const X = [];
   for (let t = 0; t < n; t++) {
     const row = [1];
     for (const P of periodos) {
-      row.push(Math.sin((2 * Math.PI * t) / P));
-      row.push(Math.cos((2 * Math.PI * t) / P));
+      row.push(Math.sin((2 * Math.PI * T[t]) / P));
+      row.push(Math.cos((2 * Math.PI * T[t]) / P));
     }
     X.push(row);
   }
@@ -1376,11 +1709,13 @@ function evaluarArmonico(t, modelo) {
 }
 
 // Predicción multiharmónica LS con anclaje y decay condicionado por confianza
-function predecirSinusoidal(serie, frecuencias, horizonte, confianza = 0.5) {
+function predecirSinusoidal(serie, frecuencias, horizonte, confianza = 0.5, tiempos) {
   const n = serie.length;
+  const T = tiempos && tiempos.length === n ? tiempos : serie.map((_, i) => i);
+  const tUlt = T[n - 1];
   const periodos = frecuencias.slice(0, 2).map((f) => f.periodo);
-  const modelo = ajusteArmonico(serie, periodos, 0.01);
-  const valorModeloUltimo = evaluarArmonico(n - 1, modelo);
+  const modelo = ajusteArmonico(serie, periodos, 0.01, T);
+  const valorModeloUltimo = evaluarArmonico(tUlt, modelo);
   const offsetAnclaje = serie[n - 1] - valorModeloUltimo;
   const intercepto = modelo.beta[0];
   const conf = clamp(confianza, 0, 1);
@@ -1388,7 +1723,7 @@ function predecirSinusoidal(serie, frecuencias, horizonte, confianza = 0.5) {
   const kill = Math.max(0, 0.6 - conf) / 0.6;
   const predicciones = [];
   for (let h = 1; h <= horizonte; h++) {
-    const t = n - 1 + h;
+    const t = tUlt + h;
     const valorBase = evaluarArmonico(t, modelo);
     const decay = Math.exp(-h / (20 + 60 * (1 - kill)));
     const oscilacion = valorBase - intercepto;
@@ -1399,10 +1734,14 @@ function predecirSinusoidal(serie, frecuencias, horizonte, confianza = 0.5) {
   return predicciones;
 }
 
-function predecirACF(serie, lagsSign, horizonte) {
+function predecirACF(serie, lagsSign, horizonte, tiempos) {
   if (!lagsSign.length) return Array(horizonte).fill(mean(serie));
   const confianza = clamp(Math.abs(lagsSign[0].corr) * 0.7, 0, 1);
-  return predecirNaive(serie, lagsSign[0].lag, horizonte, confianza);
+  // El PERÍODO, no el lag. Con una anticorrelación a 7 días el ciclo es de
+  // 14: repetir cada 7 predice el signo invertido. pipelineM1 ya usaba
+  // `periodo`; esta función se había quedado atrás.
+  return predecirNaive(
+    serie, lagsSign[0].periodo || lagsSign[0].lag, horizonte, confianza, tiempos);
 }
 
 // ─── Predictor M2: retorno exponencial con mu mezclado + MAD ─────────────
@@ -1508,13 +1847,37 @@ function stdM2(serie) {
 // Predictor naive estacional con blend dependiente de confianza.
 // Confianza alta → sigue más el patrón estacional.
 // Confianza baja → blend más fuerte hacia la media personal.
-function predecirNaive(serie, lagDom, horizonte, confianza = 0.5) {
+// `tiempos` son los días transcurridos desde el primer registro. "Hace un
+// período" tiene que significar hace tantos DÍAS, no hace tantos registros:
+// con huecos, retroceder 7 posiciones puede llevar a diez días atrás y el
+// predictor estacional se desfasa.
+function predecirNaive(serie, lagDom, horizonte, confianza = 0.5, tiempos) {
   const mu = mean(serie.slice(-Math.min(30, serie.length)));
   const ultimo = serie[serie.length - 1];
+  const T = tiempos && tiempos.length === serie.length ? tiempos : null;
+  const tUlt = T ? T[T.length - 1] : serie.length - 1;
+  // El registro de EXACTAMENTE ese día. Antes aceptaba el vecino a un día,
+  // que para un ciclo semanal puede ser la diferencia entre un martes y un
+  // domingo. Si ese día no se anotó se usa la media reciente, que es decir
+  // "no sé" en vez de inventar un valor parecido.
+  const valorEnDia = (dia) => {
+    if (!T) return null;
+    for (let i = T.length - 1; i >= 0; i--) {
+      if (T[i] === dia) return serie[i];
+      if (T[i] < dia) break;
+    }
+    return null;
+  };
   const predicciones = [];
   for (let h = 1; h <= horizonte; h++) {
-    const idx = serie.length - lagDom + ((h - 1) % lagDom);
-    const base = idx >= 0 && idx < serie.length ? serie[idx] : mu;
+    let base;
+    if (T) {
+      const v = valorEnDia(tUlt + h - lagDom * Math.ceil(h / lagDom));
+      base = v === null ? mu : v;
+    } else {
+      const idx = serie.length - lagDom + ((h - 1) % lagDom);
+      base = idx >= 0 && idx < serie.length ? serie[idx] : mu;
+    }
     const pesoEstacional = Math.min(h / lagDom, 1) * clamp(confianza, 0.1, 1.0);
     const valorEstacional =
       ultimo * (1 - Math.min(h / lagDom, 1)) + base * Math.min(h / lagDom, 1);
@@ -1525,7 +1888,7 @@ function predecirNaive(serie, lagDom, horizonte, confianza = 0.5) {
   return predicciones;
 }
 
-function pipelineM1(serie, horizonte) {
+function pipelineM1(serie, horizonte, fechas) {
   const n = serie.length;
   if (n < MIN_DIAS_PREDICCION) {
     return {
@@ -1535,19 +1898,21 @@ function pipelineM1(serie, horizonte) {
       detalle: `Mínimo ${MIN_DIAS_PREDICCION} días (tenés ${n})`,
     };
   }
-  const maxLag = Math.min(Math.floor(n / 2), 45);
-  const acf = calcularACF(serie, maxLag);
+  const cal = serieCalendario(serie, fechas);
+  const maxLag = Math.min(Math.floor(cal.length / 2), 45);
+  const acf = calcularACF(cal, maxLag);
   // Ignorar lags < 5 — ciclos menores a 5 días no son realistas para actividad/descanso
-  const lags = lagsSignificativos(acf, n).filter((x) => x.lag >= 5);
+  const lags = lagsSignificativos(acf, n).filter((x) => x.periodo >= 5);
   if (lags.length) {
-    const lagDom = lags[0].lag;
+    const lagDom = lags[0].periodo;
     const confianza = clamp(Math.abs(lags[0].corr) * 0.7, 0, 1);
-    const predicciones = predecirNaive(serie, lagDom, horizonte, confianza);
+    const predicciones = predecirNaive(
+      serie, lagDom, horizonte, confianza, diasDesdeInicio(fechas, serie.length));
     return {
       predicciones,
       confianza,
       metodo: "naive estacional",
-      detalle: `M1 naive · lag: ${lagDom}d (r=${lags[0].corr.toFixed(2)})`,
+      detalle: `M1 naive · período: ${lagDom}d (lag ${lags[0].lag}d, r=${lags[0].corr.toFixed(2)})`,
       periodo: lagDom,
       lags,
     };
@@ -1600,8 +1965,12 @@ function pipelineDOW(serie, horizonte, fechas, fechasFut) {
   const n = serie.length;
   if (n < MIN_DIAS_PREDICCION || !fechas || fechas.length !== n) return null;
 
-  // ¿Hay estructura semanal? ACF en lag 7
-  const acf = calcularACF(serie, Math.min(14, Math.floor(n / 2)));
+  // ¿Hay estructura semanal? ACF en lag 7 — sobre el CALENDARIO. El modelo ya
+  // usaba las fechas para promediar por día de la semana, pero el criterio
+  // que decidía si podía usarse miraba 7 registros en vez de 7 días: quien no
+  // anota todos los días quedaba afuera de un modelo que le serviría.
+  const calDOW = serieCalendario(serie, fechas);
+  const acf = calcularACF(calDOW, Math.min(14, Math.floor(calDOW.length / 2)));
   const acf7 = acf[6] || 0; // lag 7 (índice 6)
   if (acf7 < DOW_UMBRAL_ACF7) return null;
 
@@ -1620,9 +1989,20 @@ function pipelineDOW(serie, horizonte, fechas, fechasFut) {
   const muGlobal = mean(serie);
 
   // Corrección de nivel: ¿la última semana está corrida vs la norma?
-  const mu42 = mean(serie.slice(-Math.min(42, n)));
-  const mu7 = mean(serie.slice(-Math.min(7, n)));
-  const nivel = mu7 - mu42;
+  // En días de calendario. Antes eran los últimos 7 y 42 REGISTROS: para
+  // quien anota tres veces por semana, "la última semana" abarcaba más de
+  // dos semanas y "la norma" casi cuatro meses, así que la corrección
+  // comparaba dos tramos que no eran los que dice comparar.
+  const ultDias = (k) => {
+    const vals = calDOW.slice(-k).filter(Number.isFinite);
+    return vals.length ? mean(vals) : null;
+  };
+  const mu42 = ultDias(42) ?? mean(serie.slice(-Math.min(42, n)));
+  const mu7c = ultDias(7);
+  // Con menos de 3 días anotados en la última semana, la media de "esta
+  // semana" es un solo día disfrazado de tendencia: no se corrige el nivel.
+  const diasUlt7 = calDOW.slice(-7).filter(Number.isFinite).length;
+  const nivel = mu7c !== null && diasUlt7 >= 3 ? mu7c - mu42 : 0;
 
   const predicciones = [];
   for (let h = 1; h <= horizonte; h++) {
@@ -1646,11 +2026,19 @@ function pipelineDOW(serie, horizonte, fechas, fechasFut) {
 // Para variables sin patrón cíclico ni semanal, extrapolar sinusoides genera
 // oscilaciones ficticias. Una media exponencial que converge a la media de
 // 42 días es más honesta y en backtest rinde mejor.
-function pipelineEMA(serie, horizonte) {
+function pipelineEMA(serie, horizonte, fechas = null) {
   const alpha = 0.3;
   let ema = serie[0];
   for (let i = 1; i < serie.length; i++) ema = ema * (1 - alpha) + serie[i] * alpha;
-  const mu42 = mean(serie.slice(-Math.min(42, serie.length)));
+  // "La media de los últimos 42 días" eran los últimos 42 REGISTROS. Para
+  // alguien que anota tres veces por semana, eso son más de tres meses, y la
+  // predicción tiraba hacia un nivel viejo. Se toman los días anotados dentro
+  // de los últimos 42 días de calendario.
+  const cal = serieCalendario(serie, fechas);
+  const ult42 = cal.slice(-42).filter(Number.isFinite);
+  const mu42 = ult42.length >= 5
+    ? mean(ult42)
+    : mean(serie.slice(-Math.min(42, serie.length)));
   const predicciones = [];
   for (let h = 1; h <= horizonte; h++) {
     const w = Math.exp(-h / 10);
@@ -1723,6 +2111,26 @@ function pipelineRelacional(scoresParcial, idxVariable, horizonte, fechas, fecha
 // 3. Elige el que MENOS error tuvo y lo re-entrena con la serie completa
 //
 // Backtest (92 días reales): MAE 30.5 → 14.4 (53% mejor que Fourier solo).
+// Empareja cada horizonte con la observación que cae en ESE día del
+// calendario. El predictor devuelve "el día 1, el 2, ... el día H" contados
+// desde el último registro; la evaluación comparaba eso con "los siguientes H
+// registros", que para alguien que anota día por medio significa comparar la
+// predicción del día 7 con lo que pasó el día 14. Los horizontes sin
+// observación quedan fuera: no se rellenan ni cuentan como acierto.
+function paresPorFecha(fechas, cut, H) {
+  const dia = 86400000;
+  const d = (f) => new Date(f).setHours(0, 0, 0, 0);
+  if (!fechas || cut < 1 || cut >= fechas.length) return null;
+  const tUlt = d(fechas[cut - 1]);
+  const porDia = new Map();
+  for (let i = cut; i < fechas.length; i++) {
+    const k = Math.round((d(fechas[i]) - tUlt) / dia);
+    if (k > H) break; // las fechas vienen ordenadas: más allá no hay nada que mirar
+    if (k >= 1 && !porDia.has(k)) porDia.set(k, i);
+  }
+  return porDia; // h -> índice del registro de ese día
+}
+
 function pipelineAuto(serie, horizonte, fechas, fechasFut, idxVariable, scoresTodos) {
   const n = serie.length;
   if (n < MIN_DIAS_PREDICCION) {
@@ -1735,14 +2143,21 @@ function pipelineAuto(serie, horizonte, fechas, fechasFut, idxVariable, scoresTo
   }
 
   const esM1 = idxVariable === 4;
-  const pipeClasico = (s, h) => (esM1 ? pipelineM1(s, h) : pipeline(s, h));
+  const pipeClasico = (s, h, f) => (esM1 ? pipelineM1(s, h, f) : pipeline(s, h, f));
 
   // Con pocos datos no hay margen para validar: usar el clásico directo.
   // La ventana de validación acompaña al horizonte pedido: si vas a
   // extrapolar 30 días, hay que validar a 30 días — un método puede ganar
   // la semana y ser pésimo al mes. Tope: un cuarto de los datos.
   const VH = Math.max(7, Math.min(horizonte, Math.floor(n / 4), 30));
-  if (n < MIN_DIAS_PREDICCION + VH) return pipeClasico(serie, horizonte);
+  if (n < MIN_DIAS_PREDICCION + VH) {
+    // Hay predicción pero no alcanzó para validarla contra nada. Antes salía
+    // sin marca, y la ausencia de marca se leía como validación exitosa.
+    const r = pipeClasico(serie, horizonte, fechas);
+    r.validado = false;
+    r.detalle += ` · ${textoSinValidar()}`;
+    return r;
+  }
 
   // ── Validación: 2 folds si alcanzan los datos (estabilidad de selección) ──
   // Con 1 solo fold, dos candidatos parejos pueden alternar el ganador cada
@@ -1750,26 +2165,57 @@ function pipelineAuto(serie, horizonte, fechas, fechasFut, idxVariable, scoresTo
   // error en 2 ventanas distintas estabiliza la elección.
   const nFolds = n >= MIN_DIAS_PREDICCION + 2 * VH ? 2 : 1;
 
+  // Las fechas que vienen después del corte: los h días siguientes al último
+  // día del entrenamiento. Antes se tomaban los registros siguientes, que con
+  // huecos son otros días, y el modelo semanal calculaba contra los días de
+  // la semana equivocados.
+  const futurasDe = (k, h) => {
+    if (!fechas || k < 1) return null;
+    const base = new Date(fechas[k - 1]);
+    const out = [];
+    for (let i = 1; i <= h; i++) {
+      const d = new Date(base);
+      d.setDate(d.getDate() + i);
+      out.push(d);
+    }
+    return out;
+  };
+
   const err = { dow: 0, pipe: 0, ema: 0, rel: 0 };
   const disponible = { dow: true, rel: !!(scoresTodos && fechas) };
   for (let f = 1; f <= nFolds; f++) {
     const cut = n - VH * f;
     const train = serie.slice(0, cut);
-    const val = serie.slice(cut, cut + VH);
     const fTrain = fechas ? fechas.slice(0, cut) : null;
-    const fVal = fechas ? fechas.slice(cut, cut + VH) : null;
+    // Las fechas que el predictor va a predecir de verdad: los VH días
+    // siguientes al corte, no los VH registros siguientes.
+    const fVal = fTrain ? futurasDe(cut, VH) : null;
+    const porDia = paresPorFecha(fechas, cut, VH);
 
-    const maeDe = (pred) =>
-      pred && pred.length === VH
-        ? mean(val.map((r, i) => Math.abs(r - pred[i])))
-        : Infinity;
+    const maeDe = (pred) => {
+      if (!pred || pred.length !== VH) return Infinity;
+      if (!porDia) {
+        const val = serie.slice(cut, cut + VH);
+        return val.length === VH
+          ? mean(val.map((r, i) => Math.abs(r - pred[i])))
+          : Infinity;
+      }
+      const difs = [];
+      for (const [h, idx] of porDia) {
+        if (!Number.isFinite(serie[idx]) || !Number.isFinite(pred[h - 1])) continue;
+        difs.push(Math.abs(serie[idx] - pred[h - 1]));
+      }
+      // Sin al menos la mitad de los días observados, este corte no sirve
+      // para comparar modelos.
+      return difs.length >= Math.max(2, VH / 2) ? mean(difs) : Infinity;
+    };
 
     const dowVal = fTrain ? pipelineDOW(train, VH, fTrain, fVal) : null;
     if (dowVal) err.dow += maeDe(dowVal.predicciones);
     else disponible.dow = false;
 
-    err.pipe += maeDe(pipeClasico(train, VH).predicciones);
-    err.ema += maeDe(pipelineEMA(train, VH).predicciones);
+    err.pipe += maeDe(pipeClasico(train, VH, fTrain).predicciones);
+    err.ema += maeDe(pipelineEMA(train, VH, fTrain).predicciones);
 
     if (disponible.rel) {
       const scoresTrain = scoresTodos.map((x) => x.slice(0, cut));
@@ -1789,38 +2235,86 @@ function pipelineAuto(serie, horizonte, fechas, fechasFut, idxVariable, scoresTo
   // a los estructurados por un margen claro. Medido en 4 perfiles distintos, el
   // costo en precisión es de ~0.4% y mejora los perfiles irregulares.
   const errEstructurado = Math.min(errDow, errPipe, errRel);
-  const emaGanaClaro = errEma < errEstructurado * (1 - MARGEN_ESTRUCTURA);
+  const emaGanaClaro =
+    Number.isFinite(errEma) && errEma < errEstructurado * (1 - MARGEN_ESTRUCTURA);
+
+  // El ganador se reentrena en cortes del pasado para medir sus propios
+  // errores por horizonte: con eso la banda deja de ser una fórmula.
+  const conResiduos = (r, predecir) => {
+    if (!r) return r;
+    r.residuos = residuosPorHorizonte(
+      serie, horizonte, predecir, MIN_DIAS_PREDICCION, fechas);
+    return r;
+  };
 
   if (emaGanaClaro) {
-    const r = pipelineEMA(serie, horizonte);
+    const r = pipelineEMA(serie, horizonte, fechas);
     r.detalle += ` · elegido por validación (MAE ${errEma.toFixed(0)})`;
-    return r;
+    r.validado = true;
+    return conResiduos(r, (tr, h) =>
+      pipelineEMA(tr, h, fechas ? fechas.slice(0, tr.length) : null).predicciones);
+  }
+
+  // Si ningún candidato se pudo validar, todos los errores son Infinity, y
+  // `Infinity === Infinity` es true: el motor elegía el relacional y anunciaba
+  // "elegido por validación (MAE Infinity)". Decir que algo ganó una
+  // comparación que nunca ocurrió es justo lo que no hay que hacer.
+  if (![errDow, errPipe, errEma, errRel].some(Number.isFinite)) {
+    const r = pipeClasico(serie, horizonte, fechas);
+    r.validado = false;
+    r.detalle += ` · ${textoSinValidar()}`;
+    return conResiduos(r, (tr, h) => {
+      const k = tr.length;
+      return pipeClasico(tr, h, fechas ? fechas.slice(0, k) : null).predicciones;
+    });
   }
 
   const errMin = Math.min(errDow, errPipe, errRel);
-  if (errRel === errMin && scoresTodos) {
+  if (Number.isFinite(errRel) && errRel === errMin && scoresTodos) {
     const r = pipelineRelacional(scoresTodos, idxVariable, horizonte, fechas, fechasFut);
     if (r) {
       r.detalle += ` · elegido por validación (MAE ${errRel.toFixed(0)})`;
-      return r;
+      r.validado = true;
+      // El relacional necesita las otras series: se recorta todo al corte.
+      return conResiduos(r, (tr, h) => {
+        const k = tr.length;
+        const rr = pipelineRelacional(
+          scoresTodos.map((x) => x.slice(0, k)), idxVariable, h,
+          fechas ? fechas.slice(0, k) : null, futurasDe(k, h));
+        return rr && rr.predicciones;
+      });
     }
   }
-  if (errDow === errMin) {
+  if (Number.isFinite(errDow) && errDow === errMin) {
     const r = pipelineDOW(serie, horizonte, fechas, fechasFut);
     if (r) {
       r.detalle += ` · elegido por validación (MAE ${errDow.toFixed(0)})`;
-      return r;
+      r.validado = true;
+      return conResiduos(r, (tr, h) => {
+        const k = tr.length;
+        const rr = pipelineDOW(tr, h, fechas ? fechas.slice(0, k) : null, futurasDe(k, h));
+        return rr && rr.predicciones;
+      });
     }
   }
-  if (errEma < errPipe) {
-    const r = pipelineEMA(serie, horizonte);
+  if (Number.isFinite(errEma) && errEma < errPipe) {
+    const r = pipelineEMA(serie, horizonte, fechas);
     r.detalle += ` · elegido por validación (MAE ${errEma.toFixed(0)})`;
-    return r;
+    r.validado = true;
+    return conResiduos(r, (tr, h) =>
+      pipelineEMA(tr, h, fechas ? fechas.slice(0, tr.length) : null).predicciones);
   }
-  return pipeClasico(serie, horizonte);
+  // Esta rama también pasó por la comparación retrospectiva: ganó. Antes
+  // salía con validado undefined, que no es ni sí ni no.
+  const rPipe = conResiduos(pipeClasico(serie, horizonte, fechas), (tr, h) => {
+    const k = tr.length;
+    return pipeClasico(tr, h, fechas ? fechas.slice(0, k) : null).predicciones;
+  });
+  rPipe.validado = true;
+  return rPipe;
 }
 
-function pipeline(serie, horizonte) {
+function pipeline(serie, horizonte, fechas) {
   const n = serie.length;
   if (n < MIN_DIAS_PREDICCION) {
     return {
@@ -1830,9 +2324,10 @@ function pipeline(serie, horizonte) {
       detalle: `Mínimo ${MIN_DIAS_PREDICCION} días (tenés ${n})`,
     };
   }
-  const maxLag = Math.min(Math.floor(n / 2), 45);
-  const acf = calcularACF(serie, maxLag);
-  const lags = lagsSignificativos(acf, n).filter((x) => x.lag >= 5);
+  const cal = serieCalendario(serie, fechas);
+  const maxLag = Math.min(Math.floor(cal.length / 2), 45);
+  const acf = calcularACF(cal, maxLag);
+  const lags = lagsSignificativos(acf, cal.length).filter((x) => x.periodo >= 5);
 
   if (!lags.length) {
     return {
@@ -1845,8 +2340,16 @@ function pipeline(serie, horizonte) {
   }
 
   if (n >= MIN_DIAS_FOURIER) {
-    const fourier = dft(serie);
-    const freqs = frecuenciasDominantes(fourier, n);
+    // Fourier necesita muestras equiespaciadas; con huecos, usar la lista de
+    // registros equivale a decir que no pasó el tiempo. Se arma sobre el
+    // calendario y se rellenan los huecos por interpolación lineal, que es un
+    // apaño honesto para el espectro: no inventa un valor para el diario ni
+    // entra en ningún otro cálculo. Si faltan más de un tercio de los días,
+    // no se usa Fourier.
+    const espectro = paraEspectro(cal);
+    const fourier = espectro ? dft(espectro) : null;
+    // El período se mide en días del calendario, no en cantidad de registros.
+    const freqs = fourier ? frecuenciasDominantes(fourier, cal.length) : [];
     if (freqs.length > 0) {
       // Snap períodos hacia lags ACF exactos — elimina drift de fase
       let freqsSnapped = freqs.map((f) => ({
@@ -1864,7 +2367,10 @@ function pipeline(serie, horizonte) {
       const ampTotal = fourier.reduce((s, f) => s + f.amplitud, 0);
       const ampDom = freqs.reduce((s, f) => s + f.amplitud, 0);
       const confianza = clamp(ampDom / ampTotal + lags[0].corr * 0.3, 0, 1);
-      const predicciones = predecirSinusoidal(serie, freqsSnapped, horizonte, confianza);
+      // Días transcurridos desde el primer registro: el eje temporal real.
+      const tiempos = diasDesdeInicio(fechas, serie.length);
+      const predicciones = predecirSinusoidal(
+        serie, freqsSnapped, horizonte, confianza, tiempos);
       const periodos = freqsSnapped.map((f) => `${f.periodo}d`).join(", ");
       console.debug(
         `[pipeline] → fourier+LS snapped=${periodos} confianza=${(confianza * 100).toFixed(0)}%`,
@@ -1881,14 +2387,15 @@ function pipeline(serie, horizonte) {
     }
   }
 
-  const predicciones = predecirACF(serie, lags, horizonte);
+  const predicciones = predecirACF(
+    serie, lags, horizonte, diasDesdeInicio(fechas, serie.length));
   const confianza = clamp(Math.abs(lags[0].corr) * 0.7, 0, 1);
   return {
     predicciones,
     confianza,
     metodo: "acf",
-    detalle: `Lag: ${lags[0].lag}d (r=${lags[0].corr.toFixed(2)})`,
-    periodo: lags[0].lag,
+    detalle: `Período: ${lags[0].periodo}d (lag ${lags[0].lag}d, r=${lags[0].corr.toFixed(2)})`,
+    periodo: lags[0].periodo,
     lags,
   };
 }
@@ -1949,12 +2456,163 @@ function calcularBandaM2(predicciones, serieM2, umbral) {
   }));
 }
 
-function calcularBanda(predicciones, confianza, std) {
+
+// Banda calibrada con los errores que el propio predictor cometió.
+//
+// La fórmula anterior era `std * (1-confianza) * sqrt(h+1) * 0.5`: razonable
+// de mirar, pero inventada. Medida con backtest sobre 234 días reales, cubría
+// el 34-39% de los valores futuros, no el 90% que una banda sugiere. Una
+// franja que parece un intervalo de confianza y atrapa un tercio de los datos
+// engaña más que no mostrar nada.
+//
+// Ahora se reentrena el modelo en varios cortes del pasado, se guarda el error
+// con signo para cada horizonte y la banda son los percentiles de esos
+// errores. La incertidumbre queda respaldada por cómo le fue al predictor,
+// no por una fórmula.
+function residuosPorHorizonte(serie, horizonte, predecir, minTrain, fechas) {
+  const n = serie.length;
+  const base = minTrain || Math.max(30, Math.floor(n / 3));
+  const res = Array.from({ length: horizonte }, () => []);
+  // Además del pozo por horizonte, se guarda cada corte entero: para una
+  // banda semanal hace falta el error del PROMEDIO de la semana, y el
+  // percentil de un promedio no es el promedio de los percentiles.
+  const porCorte = [];
+  // Cortes repartidos por todo el historial, no solo al final. Con 12 cortes
+  // el percentil 5 y el 95 eran casi el mínimo y el máximo de la muestra, y
+  // la banda salía angosta: medido sobre una serie semanal sintética cubría
+  // 73% en vez de 90%. Con ~40 cortes los percentiles ya tienen de dónde
+  // agarrarse.
+  const paso = Math.max(1, Math.floor((n - base - horizonte) / 40));
+  if (n - base - horizonte < 1) return null;
+  for (let corte = base; corte + horizonte <= n; corte += paso) {
+    let pred;
+    try {
+      pred = predecir(serie.slice(0, corte), horizonte);
+    } catch {
+      return null;
+    }
+    if (!pred || pred.length < horizonte) continue;
+    // El residuo del horizonte h se mide contra la observación de ESE día del
+    // calendario. Si ese día no se anotó, ese horizonte no suma residuo en
+    // este corte: no se rellena ni se usa el registro vecino.
+    const fila = Array(horizonte).fill(null);
+    const porDia = fechas ? paresPorFecha(fechas, corte, horizonte) : null;
+    if (porDia) {
+      // Number.isFinite y no typeof: `typeof NaN === "number"` es true, así
+      // que un predictor que devolviera NaN producía una banda con límites
+      // NaN marcada como calibrada.
+      for (const [h, idx] of porDia) {
+        if (Number.isFinite(serie[idx]) && Number.isFinite(pred[h - 1])) {
+          res[h - 1].push(serie[idx] - pred[h - 1]);
+          fila[h - 1] = serie[idx] - pred[h - 1];
+        }
+      }
+    } else {
+      for (let h = 0; h < horizonte; h++) {
+        if (Number.isFinite(serie[corte + h]) && Number.isFinite(pred[h])) {
+          res[h].push(serie[corte + h] - pred[h]);
+          fila[h] = serie[corte + h] - pred[h];
+        }
+      }
+    }
+    porCorte.push(fila);
+  }
+  // Cada horizonte se calibra por su cuenta. Antes bastaba con que a UNO le
+  // faltaran residuos para tirar toda la calibración, incluida la buena: con
+  // registros día por medio sobran datos para los días 2, 4 y 6 y faltan
+  // para 1, 3, 5 y 7. Ahora se usa lo que hay y se marca lo que no.
+  const MIN = 15;
+  if (!res.some((a) => a.length >= MIN)) return null;
+  res.calibrado = res.map((a) => a.length >= MIN);
+  res.porCorte = porCorte;
+  return res;
+}
+
+// Error del promedio de un grupo de días, corte por corte. Una banda semanal
+// se calibra con los errores de las semanas, no con el error del día 1: los
+// errores de días seguidos están correlacionados y promediarlos no es lo
+// mismo que promediar sus bandas.
+// Qué residuos corresponden a la banda que se está dibujando. En vista
+// diaria son los de siempre; en semanal o mensual, los del promedio de cada
+// período. La interfaz consulta esto mismo para avisar: antes miraba los
+// residuos diarios y podía callarse con una banda semanal sin calibrar.
+function residuosDeVista(residuos, grupos) {
+  if (!grupos || !grupos.length) return residuos;
+  const agrupa = grupos.some((g) => (g.total || 1) > 1);
+  if (!agrupa) return residuos;
+  return residuosDeGrupos(residuos, grupos);
+}
+
+function residuosDeGrupos(residuos, grupos) {
+  const porCorte = residuos && residuos.porCorte;
+  if (!porCorte || !grupos || !grupos.length) return null;
+  const MIN = 15;
+  const out = grupos.map(() => []);
+  const completos = grupos.map(() => 0);
+  for (const fila of porCorte) {
+    grupos.forEach((grupo, g) => {
+      const hs = grupo.hs || [];
+      const total = Math.max(grupo.total || hs.length, hs.length, 1);
+      const vals = hs.map((h) => fila[h]).filter(Number.isFinite);
+      // El grupo cuenta solo si el corte cubre al menos la mitad de sus días.
+      if (!vals.length || vals.length < Math.ceil(hs.length / 2)) return;
+      // La semana en curso mezcla días ya anotados con días por venir. Los
+      // anotados no aportan error: ya se saben. Si la semana tiene seis días
+      // anotados y uno predicho con 70 de error, el error del promedio
+      // semanal es 70/7 = 10, no 70. Antes se dividía por los días futuros
+      // y la banda salía siete veces más ancha de lo que corresponde.
+      const medio = vals.reduce((a, b) => a + b, 0) / vals.length;
+      out[g].push((medio * hs.length) / total);
+      // Un corte al que le faltan días del período da un error estimado, no
+      // observado: supone que los días que no se anotaron erraron como el
+      // promedio de los que sí. Sirve como valor, no como prueba de que la
+      // banda cubre lo que dice, así que la calibración se cuenta aparte.
+      if (vals.length === hs.length) completos[g]++;
+    });
+  }
+  if (!out.some((a) => a.length >= MIN)) return null;
+  out.calibrado = out.map((a, g) => a.length >= MIN && completos[g] >= MIN);
+  return out;
+}
+
+function percentil(arr, q) {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  const i = (s.length - 1) * q;
+  const lo = Math.floor(i), hi = Math.ceil(i);
+  return lo === hi ? s[lo] : s[lo] + (s[hi] - s[lo]) * (i - lo);
+}
+
+function calcularBanda(predicciones, confianza, std, residuos) {
+  // Percentiles 5 y 95 de los errores reales de ESE horizonte → 90% de
+  // cobertura. Horizonte por horizonte: los que tienen residuos suficientes
+  // van calibrados, los que no caen a la fórmula y quedan marcados.
+  if (residuos && residuos.length >= predicciones.length) {
+    const ok = residuos.calibrado;
+    return predicciones.map((v, h) => {
+      if (!ok || ok[h]) {
+        return {
+          superior: clamp(v + percentil(residuos[h], 0.95), -100, 100),
+          inferior: clamp(v + percentil(residuos[h], 0.05), -100, 100),
+          calibrada: true,
+        };
+      }
+      const margen = std * (1 - confianza) * Math.sqrt(h + 1) * 0.5;
+      return {
+        superior: clamp(v + margen, -100, 100),
+        inferior: clamp(v - margen, -100, 100),
+        calibrada: false,
+      };
+    });
+  }
+  // Sin historial suficiente para calibrar, la banda se marca como no
+  // calibrada para que la interfaz pueda decirlo en vez de fingir precisión.
   return predicciones.map((v, h) => {
     const margen = std * (1 - confianza) * Math.sqrt(h + 1) * 0.5;
     return {
       superior: clamp(v + margen, -100, 100),
       inferior: clamp(v - margen, -100, 100),
+      calibrada: false,
     };
   });
 }
@@ -1971,7 +2629,12 @@ function labelPeriodo(fecha, resolucion) {
   if (resolucion === "day") return formatDate(fecha);
   if (resolucion === "week") {
     const y = fecha.getFullYear();
-    const w = Math.floor((fecha - new Date(y, 0, 1)) / (7 * 864e5)) + 1;
+    // Dos domingos al año duran 23 o 25 horas por el cambio de horario, y la
+  // resta de milisegundos corría la semana un día entero. Medido en
+  // California: el 12 de marzo de 2026 caía en S10 en vez de S11. Restando
+  // fechas de calendario en UTC todos los días miden 24 horas.
+  const dia = Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+  const w = Math.floor((dia - Date.UTC(y, 0, 1)) / (7 * 864e5)) + 1;
     return `${y}-S${w}`;
   }
   if (resolucion === "month")
@@ -1985,7 +2648,17 @@ function labelPeriodo(fecha, resolucion) {
 // una semana, y dibujarlo como tal lo hace comparable con semanas enteras
 // cuando no lo es (produce picos y caídas que no existen).
 function diasEnPeriodo(fecha, resolucion) {
-  if (resolucion === "week") return 7;
+  if (resolucion === "week") {
+    // La semana 53 arranca el 31 de diciembre (el 30 en año bisiesto): tiene
+    // 1 o 2 días. Exigirle 7 hacía que nunca se considerara completa.
+    const y = fecha.getFullYear();
+    const ene1 = Date.UTC(y, 0, 1);
+    const dia = Date.UTC(y, fecha.getMonth(), fecha.getDate());
+    const w = Math.floor((dia - ene1) / (7 * 864e5));
+    const inicio = ene1 + w * 7 * 864e5;
+    const finAnio = Date.UTC(y, 11, 31);
+    return Math.min(7, Math.round((finAnio - inicio) / 864e5) + 1);
+  }
   if (resolucion === "month") {
     return new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0).getDate();
   }
@@ -1997,6 +2670,21 @@ function diasEnPeriodo(fecha, resolucion) {
 }
 
 function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred) {
+  // Boolean([]) es true, así que una predicción vacía pasaba el if de abajo y
+  // terminaba sumando undefined: el gráfico mostraba NaN. Con menos de 14
+  // registros el motor devuelve predicciones: [] y la interfaz manda las
+  // fechas futuras igual. Se exige una predicción completa y numérica, o
+  // ninguna.
+  const predValida =
+    Array.isArray(valoresPred) &&
+    Array.isArray(fechasFut) &&
+    valoresPred.length > 0 &&
+    valoresPred.length === fechasFut.length &&
+    valoresPred.every((v) => Number.isFinite(v));
+  if (!predValida) {
+    fechasFut = null;
+    valoresPred = null;
+  }
   const todasFechas = fechasFut ? [...fechas, ...fechasFut] : [...fechas];
   const todosValores = valoresPred
     ? [...valoresReales, ...valoresPred]
@@ -2023,13 +2711,18 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
     // una predicción con zigzag diario, como si el futuro fuera más volátil.
     let etiqFut = [];
     let valsFut = [];
+    // Declarado acá y no dentro del if: el return de abajo lo usa, y con la
+    // vista diaria con predicción tiraba "gruposFut is not defined" — el
+    // gráfico no se dibujaba. Ninguno de los 17 tests lo tocaba porque todos
+    // prueban funciones de cálculo, no el armado del gráfico.
+    const gruposFut = new Map();
     if (fechasFut && valoresPred) {
-      const gruposFut = new Map();
       fechasFut.forEach((f, i) => {
         const key = labelPeriodo(f, resolucion);
-        if (!gruposFut.has(key)) gruposFut.set(key, { suma: 0, count: 0 });
+        if (!gruposFut.has(key)) gruposFut.set(key, { suma: 0, count: 0, hs: [] });
         gruposFut.get(key).suma += valoresPred[i];
         gruposFut.get(key).count++;
+        gruposFut.get(key).hs.push(i); // horizonte diario (0-based)
       });
       etiqFut = Array.from(gruposFut.keys());
       valsFut = etiqFut.map((k) => gruposFut.get(k).suma / gruposFut.get(k).count);
@@ -2047,7 +2740,8 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
         if (!diasPorPeriodo.has(key)) diasPorPeriodo.set(key, f);
       });
 
-      if (etiqFut.length > 0 && etiqFut[0] === ultReal) {
+      const mezclado = etiqFut.length > 0 && etiqFut[0] === ultReal;
+      if (mezclado) {
         const gReal = gruposDia.get(ultReal);
         const gFut = gruposFut.get(ultReal);
         const total = gReal.count + gFut.count;
@@ -2066,6 +2760,18 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
           const fRef = diasPorPeriodo.get(k);
           const esperados = fRef ? diasEnPeriodo(fRef, resolucion) : 1;
           if (gruposFut.get(k).count >= esperados) break;
+          // Si ese período además tiene días ya anotados, esos registros
+          // existen y no se tiran: vuelve al histórico con el promedio de los
+          // días anotados nada más, y se descarta solo la parte predicha.
+          // Antes desaparecían las dos cosas: con 14 días de enero y una
+          // predicción de 2 días, la vista mensual quedaba en blanco.
+          if (mezclado && etiqFut.length === 1) {
+            const gReal = gruposDia.get(k);
+            if (gReal && gReal.count > 0) {
+              etiqReales.push(k);
+              valsReales.push(gReal.suma / gReal.count);
+            }
+          }
           etiqFut.pop();
           valsFut.pop();
         }
@@ -2078,6 +2784,12 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
       valoresPred: valsFut,
       etiquetasReales: etiqReales,
       etiquetasFut: etiqFut,
+      // Qué días futuros compone cada punto de la predicción: sin esto, una
+      // banda semanal se dibujaba con el error de un solo día.
+      gruposVista: etiqFut.map((k) => {
+        const g = gruposFut.get(k) || {};
+        return { hs: g.hs || [], total: Math.max(g.count || 1, (g.hs || []).length) };
+      }),
     };
   }
 
@@ -2086,11 +2798,15 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
   todasFechas.forEach((f, i) => {
     const key = labelPeriodo(f, resolucion);
     const esPred = i >= nReales;
-    if (!grupos.has(key)) grupos.set(key, { suma: 0, count: 0, tienePred: false });
+    if (!grupos.has(key))
+      grupos.set(key, { suma: 0, count: 0, sumaReal: 0, countReal: 0, tienePred: false, hs: [] });
     const g = grupos.get(key);
     g.suma += todosValores[i];
     g.count++;
-    if (esPred) g.tienePred = true;
+    if (esPred) { g.tienePred = true; g.hs.push(i - nReales); }
+    // Los días ya anotados se guardan aparte: si el período queda incompleto
+    // hay que poder mostrarlos solos, sin la parte predicha.
+    else { g.sumaReal += todosValores[i]; g.countReal++; }
   });
   const keys = Array.from(grupos.keys());
   const valores = keys.map((k) => grupos.get(k).suma / grupos.get(k).count);
@@ -2115,29 +2831,57 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
   // semanas enteras del histórico y produce picos y caídas inventados.
   let keysFinal = keys.slice();
   let valoresFinal = valores.slice();
+  // Dónde arranca la parte predicha del gráfico. Puede correrse un lugar si
+  // el primer período futuro resulta incompleto pero tiene días anotados.
+  let corte = idxPred;
   if (resolucion !== "day") {
     const refPeriodo = new Map();
     todasFechas.forEach((f) => {
       const k = labelPeriodo(f, resolucion);
       if (!refPeriodo.has(k)) refPeriodo.set(k, f);
     });
-    while (keysFinal.length > idxPred + 1) {
-      const k = keysFinal[keysFinal.length - 1];
+    const completo = (k) => {
       const fRef = refPeriodo.get(k);
       const esperados = fRef ? diasEnPeriodo(fRef, resolucion) : 1;
-      if (grupos.get(k).count >= esperados) break;
+      return grupos.get(k).count >= esperados;
+    };
+    while (keysFinal.length > idxPred + 1) {
+      if (completo(keysFinal[keysFinal.length - 1])) break;
       keysFinal.pop();
       valoresFinal.pop();
+    }
+    // Mismo criterio que el otro modo de agrupación, que decidía distinto: un
+    // período incompleto que mezcla días anotados con días predichos se
+    // muestra como histórico, con el promedio de los anotados nada más. Con
+    // 14 días de enero y 2 predichos, este modo dibujaba un punto de
+    // "predicción" que en realidad eran 14 registros reales.
+    const k0 = keysFinal[idxPred];
+    if (k0 !== undefined && !completo(k0)) {
+      const g = grupos.get(k0);
+      keysFinal = keysFinal.slice(0, idxPred + 1);
+      valoresFinal = valoresFinal.slice(0, idxPred + 1);
+      if (g.countReal > 0) {
+        valoresFinal[idxPred] = g.sumaReal / g.countReal;
+        g.tienePred = false;
+        corte = idxPred + 1;
+      } else {
+        keysFinal.pop();
+        valoresFinal.pop();
+      }
     }
   }
 
   return {
     etiquetas: keysFinal,
-    valoresReales: valoresFinal.slice(0, idxPred),
-    valoresPred: valoresFinal.slice(idxPred),
-    etiquetasReales: keysFinal.slice(0, idxPred),
-    etiquetasFut: keysFinal.slice(idxPred),
+    valoresReales: valoresFinal.slice(0, corte),
+    valoresPred: valoresFinal.slice(corte),
+    etiquetasReales: keysFinal.slice(0, corte),
+    etiquetasFut: keysFinal.slice(corte),
     tienePred: keysFinal.map((k) => grupos.get(k).tienePred),
+    gruposVista: keysFinal.slice(corte).map((k) => {
+      const g = grupos.get(k);
+      return { hs: g.hs || [], total: Math.max(g.count || 1, (g.hs || []).length) };
+    }),
   };
 }
 
@@ -2482,8 +3226,16 @@ function pushPrediccionAtenuada(datasets, indice, relleno, ancla, valoresPred, b
 
   const nTramos = Math.min(6, Math.max(1, valoresPred.length));
   const largoTramo = Math.ceil(valoresPred.length / nTramos);
-  const serieCompleta = [...relleno, ancla, ...valoresPred];
+  // El ancla pega la línea punteada al último punto del histórico para que no
+  // arranque flotando. Un usuario nuevo con todo en el mismo mes no tiene
+  // histórico separado: ahí no hay ancla, y meter un null igual corría todos
+  // los puntos una posición respecto de las etiquetas.
+  const conAncla = ancla !== null && ancla !== undefined;
+  const serieCompleta = conAncla
+    ? [...relleno, ancla, ...valoresPred]
+    : [...relleno, ...valoresPred];
   const baseIdx = relleno.length;
+  const anchoAncla = conAncla ? 1 : 0;
 
   if (!soloEventos) {
     for (let t0 = 0; t0 < valoresPred.length; t0 += largoTramo) {
@@ -2491,7 +3243,7 @@ function pushPrediccionAtenuada(datasets, indice, relleno, ancla, valoresPred, b
       const medio = Math.floor((t0 + t1 - 1) / 2);
       const opac = opacidadPunto[medio] || "ff";
       const desde = baseIdx + t0;
-      const hasta = baseIdx + t1;
+      const hasta = baseIdx + t1 - 1 + anchoAncla;
       const datos = serieCompleta.map((v, i) => (i >= desde && i <= hasta ? v : null));
       datasets.push({
         label: t0 === 0 ? labelPred : `_pred_${t0}`,
@@ -2514,7 +3266,9 @@ function pushPrediccionAtenuada(datasets, indice, relleno, ancla, valoresPred, b
   const contorno = soloEventos ? color + "55" : "transparent";
   datasets.push({
     label: soloEventos ? labelPred : "_banda_sup",
-    data: [...relleno, ancla, ...banda.map((b) => b.superior)],
+    data: conAncla
+      ? [...relleno, ancla, ...banda.map((b) => b.superior)]
+      : [...relleno, ...banda.map((b) => b.superior)],
     borderColor: contorno,
     backgroundColor: color + relleno_,
     borderWidth: soloEventos ? 1 : 0,
@@ -2525,7 +3279,9 @@ function pushPrediccionAtenuada(datasets, indice, relleno, ancla, valoresPred, b
   });
   datasets.push({
     label: "_banda_inf",
-    data: [...relleno, ancla, ...banda.map((b) => b.inferior)],
+    data: conAncla
+      ? [...relleno, ancla, ...banda.map((b) => b.inferior)]
+      : [...relleno, ...banda.map((b) => b.inferior)],
     borderColor: contorno,
     backgroundColor: "transparent",
     borderWidth: soloEventos ? 1 : 0,
@@ -2567,9 +3323,24 @@ function construirDatasets(indice, agrupado, resultado) {
       ? calcularBandaM2(valoresPred, valoresReales)
       : indice === 3
         ? calcularBandaM2(valoresPred, valoresReales, F2_UMBRAL_CARGA)
-        : calcularBanda(valoresPred, resultado.confianza, std);
-  const ancla = valoresReales[valoresReales.length - 1];
-  const relleno = Array(valoresReales.length - 1).fill(null);
+        : calcularBanda(
+          valoresPred,
+          resultado.confianza,
+          std,
+          // Vista agrupada (semana o mes): los residuos tienen que ser los de
+          // esos promedios. Si no se pueden armar, la banda sale sin calibrar
+          // y la interfaz lo avisa, en vez de usar el error del día 1 para
+          // una semana entera.
+          residuosDeVista(resultado.residuos, agrupado.gruposVista),
+        );
+  // Un usuario nuevo puede tener todos sus registros dentro del mismo mes:
+  // en vista mensual no queda ni un período puramente histórico, y
+  // Array(-1) tiraba RangeError — el gráfico no se dibujaba. Sin histórico
+  // no hay dónde anclar la línea punteada, así que arranca en su primer
+  // valor en vez de pegarse al último registro.
+  const hayHistorico = valoresReales.length > 0;
+  const ancla = hayHistorico ? valoresReales[valoresReales.length - 1] : null;
+  const relleno = Array(Math.max(0, valoresReales.length - 1)).fill(null);
 
   // Si modo promedio (tienePred existe), la predicción ya está mezclada en valoresReales
   // Solo agregar línea punteada si hay etiquetas futuras separadas
@@ -2631,7 +3402,10 @@ async function actualizarAnalisis() {
   // con 120 días mostró MAE 6.6 vs 2.2 del selector — 3× peor. Retirado.
   const resultados = scores.map((serie, i) => {
     if (horizonte > 0) return pipelineAuto(serie, horizonte, fechas, fechasFut, i, scores);
-    return pipeline(serie, horizonte);
+    // También sin predicción activa: la detección de ciclos necesita el
+    // calendario. Con registros día por medio, sin fechas devolvía 7 días
+    // donde el período real era 14.
+    return pipeline(serie, horizonte, fechas);
   });
 
   // Suavizado M2 solo para visualización histórica — NO para la predicción
@@ -2654,9 +3428,45 @@ async function actualizarAnalisis() {
   // Estado predicción
   const estadoDiv = document.getElementById("estadoPrediccion");
   if (prediccionActiva) {
+    // La banda solo se puede calibrar con suficiente historial. Cuando no
+    // alcanza se cae a la fórmula vieja, que no garantiza cobertura ninguna:
+    // hay que decirlo, porque dibujada se ve igual de convincente.
+    // Se agrupa igual que el gráfico y se pregunta por ESA banda. Antes
+    // miraba los residuos diarios: podían estar todos calibrados y la banda
+    // semanal dibujada ser orientativa, y el aviso no aparecía.
+    // F2 y M2 dibujan el rango de eventos propios, no un intervalo
+    // predictivo: preguntarles por la calibración de los residuos no tiene
+    // sentido, ni para avisar ni para callarse. Se avisan aparte.
+    const sinCalibrar = resultados.some((r, i) => {
+      if (i === 3 || i === 5) return false;
+      if (!r.predicciones || !r.predicciones.length) return true;
+      let g = null;
+      try {
+        g = agrupar(fechas, scores[i], resolucion, modoAgrup, fechasFut, r.predicciones);
+      } catch (e) {
+        g = null;
+      }
+      const res = residuosDeVista(r.residuos, g ? g.gruposVista : null);
+      return !res || (res.calibrado || []).some((x) => x === false);
+    });
+    // El motor sabía que no había podido validar el modelo, pero no se lo
+    // contaba a nadie. Tres estados: validado, provisional (hay predicción
+    // sin validar) e insuficiente (no hay predicción).
+    const provisional = resultados.some(
+      (r) => r.predicciones && r.predicciones.length && r.validado === false,
+    );
     estadoDiv.innerHTML =
       horizonte > 0
-        ? `🔮 ${horizonte} ${t("dias")} · ${[...new Set(resultados.map((r) => r.metodo))].join(", ")}`
+        ? `🔮 ${horizonte} ${t("dias")} · ${[...new Set(resultados.map((r) => r.metodo))].join(", ")}` +
+          (provisional
+            ? `<br><span style="color:var(--accent);font-size:0.68rem">⚠ ${t("predProvisional")}</span>`
+            : "") +
+          (sinCalibrar
+            ? `<br><span style="color:var(--dim);font-size:0.68rem">${t("bandaSinCalibrar")}</span>`
+            : "") +
+          (resultados.some((r, i) => (i === 3 || i === 5) && r.predicciones && r.predicciones.length)
+            ? `<br><span style="color:var(--dim);font-size:0.68rem">${t("bandaEventos")}</span>`
+            : "")
         : `⚠️ ${t("horizonteInvalido")}`;
 
     // Aviso cuando el horizonte es más corto que el período del eje: no hay
@@ -2833,7 +3643,7 @@ async function actualizarAnalisis() {
             const nReales = expandido.labels.length;
             const etFut = agrupado.etiquetasFut || [];
             if (etFut.length > 0) {
-              const relleno = Array(nReales - 1).fill(null);
+              const relleno = Array(Math.max(0, nReales - 1)).fill(null);
               pushPrediccionAtenuada(dsExpand, 3, relleno, ancla, pred, banda, color, `${tNombre(3)} (${t("prediccion")})`);
             }
           }
@@ -3319,7 +4129,7 @@ function actualizarEstadisticas(
               : 10;
             const b = (i === 5
               ? calcularBandaM2(r.predicciones, serieV)
-              : calcularBanda(r.predicciones, r.confianza, stdV))[idx];
+              : calcularBanda(r.predicciones, r.confianza, stdV, r.residuos))[idx];
             html += `<span style="color:${COLORES[i]}">${tpro().diaPuntualVar(
               tNombre(i), v.toFixed(0), b.inferior.toFixed(0), b.superior.toFixed(0),
             )}</span><br>`;
@@ -3356,8 +4166,17 @@ function actualizarEstadisticas(
     resultados.forEach((r, i) => {
       if (r.metodo === "insuficiente") return;
       const medido = predIdx ? predIdx.find((x) => x.v === i) : null;
+      // `null * 100` es 0 en JavaScript, así que "no se pudo medir" llegaba al
+      // resumen como "patrón débil": el análisis PRO lo decía bien y el
+      // resumen lo contradecía. Si no hay evidencia, acá tampoco se dibuja
+      // una barra.
+      if (medido && (medido.sinEvidencia || medido.indice === null)) {
+        html += `<span style="color:${COLORES[i]};font-weight:bold">${tNombre(i)}</span>: `;
+        html += `<em style="color:var(--dim)">${t("predNoMedida")}</em><br>`;
+        return;
+      }
       const valor = medido ? medido.indice : r.confianza;
-      const pct = Math.round(valor * 100);
+      const pct = Math.round((Number.isFinite(valor) ? valor : 0) * 100);
       const bar =
         "█".repeat(Math.round(pct / 10)) + "░".repeat(10 - Math.round(pct / 10));
 
@@ -3599,7 +4418,22 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "98"; // v98: el diario muestra la palabra escrita, no la raiz
+const PRO_CACHE_VERSION = "110"; // v110: el análisis PRO cuenta días, no anotaciones
+
+// La cantidad de registros y la fecha del último no alcanzan para notar un
+// cambio: al reescribir un día ya guardado, script.js conserva el timestamp
+// original a propósito, así que n y lastTs quedan idénticos y la caché
+// devolvía el análisis viejo. Esto es una huella del contenido (FNV-1a de 32
+// bits), que además cubre los cambios de filtro de fechas.
+function huellaRegistros(registros) {
+  const s = JSON.stringify(registros);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36) + "." + s.length.toString(36);
+}
 
 function proGetCache() {
   try {
@@ -3685,6 +4519,51 @@ const CROSS_HIPOTESIS = [
   [5, 1, "M2 → C2"],
 ];
 
+// Correlación cruzada por CALENDARIO. Antes el desfase se contaba en
+// registros: con días sin anotar, "lag 5" eran 5 anotaciones, no 5 días.
+// Medido sobre una relación real de 5 días con 40% de huecos, el motor
+// informaba 3 días; con 20% de huecos ya acertaba 1 de 20 veces. Acá cada
+// par es (día d, día d+lag) del calendario, y los días que faltan no entran.
+const MIN_PARES_CROSS = 20;
+function crossCorrCal(calA, calB, lag) {
+  const n = Math.min(calA.length, calB.length);
+  let na = 0, sa = 0, sb = 0;
+  const xs = [], ys = [];
+  for (let i = 0; i + lag < n; i++) {
+    const x = calA[i], y = calB[i + lag];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    xs.push(x); ys.push(y); na++;
+  }
+  if (na < MIN_PARES_CROSS) return { r: 0, pares: na };
+  const ma = xs.reduce((p, v) => p + v, 0) / na;
+  const mb = ys.reduce((p, v) => p + v, 0) / na;
+  let num = 0;
+  for (let i = 0; i < na; i++) {
+    const da = xs[i] - ma, db = ys[i] - mb;
+    num += da * db; sa += da * da; sb += db * db;
+  }
+  return { r: sa * sb === 0 ? 0 : num / Math.sqrt(sa * sb), pares: na };
+}
+
+// El nulo rota el calendario entero, huecos incluidos: así la serie rotada
+// conserva el mismo patrón de días sin anotar que la real, y el nulo no sale
+// más limpio que los datos.
+function nullCrossCorrCal(calA, calB, maxLag) {
+  const n = Math.min(calA.length, calB.length);
+  const rotar = (x, k) => x.slice(k).concat(x.slice(0, k));
+  const picoDe = (x, y) => {
+    let m = 0;
+    for (let lag = 1; lag <= Math.min(maxLag, x.length - 5); lag++) {
+      const { r } = crossCorrCal(x, y, lag);
+      if (Math.abs(r) > Math.abs(m)) m = r;
+    }
+    return Math.abs(m);
+  };
+  const nulos = [];
+  for (let k = maxLag + 1; k < n - maxLag; k++) nulos.push(picoDe(calA, rotar(calB, k)));
+  return nulos;
+}
+
 function crossCorr(a, b, lag) {
   const n = Math.min(a.length, b.length) - lag;
   if (n < 5) return 0;
@@ -3705,26 +4584,123 @@ function crossCorr(a, b, lag) {
   return sa * sb === 0 ? 0 : num / Math.sqrt(sa * sb);
 }
 
-function calcularCrossCorr(scores, maxLag = 30, umbral = 0.35) {
-  const resultados = [];
+// Un umbral fijo no sirve acá. Se prueban 30 desfases por hipótesis y se
+// guarda el más fuerte, así que el máximo de 30 intentos supera 0.35 casi
+// siempre: con series autocorreladas pero INDEPENDIENTES, el 33% de los pares
+// daba un "hallazgo". Y el umbral honesto depende de cada historial, porque
+// depende de cuánta autocorrelación y cuántos días tenga.
+//
+// Se construye el nulo con los datos de la persona: se rota circularmente una
+// de las dos series, lo que conserva su autocorrelación y destruye solo la
+// relación con la otra. Se excluyen las rotaciones de menos de maxLag en
+// cualquier sentido, porque el propio buscador de desfases las desharía y el
+// nulo saldría inflado. Se recorren TODAS las rotaciones válidas en vez de
+// sortear: mismo costo y el resultado no cambia entre corridas.
+function nullCrossCorr(a, b, maxLag) {
+  const n = Math.min(a.length, b.length);
+  const rotar = (x, k) => x.slice(k).concat(x.slice(0, k));
+  const picoDe = (x, y) => {
+    let m = 0;
+    for (let lag = 1; lag <= Math.min(maxLag, x.length - 5); lag++) {
+      const r = crossCorr(x, y, lag);
+      if (Math.abs(r) > Math.abs(m)) m = r;
+    }
+    return Math.abs(m);
+  };
+  const nulos = [];
+  for (let k = maxLag + 1; k < n - maxLag; k++) nulos.push(picoDe(a, rotar(b, k)));
+  return nulos;
+}
+
+// El p empírico no puede bajar de 1/(rotaciones+1). Con 236 días son 175
+// rotaciones, o sea p >= 0.00568, mientras que BH le exigía a un hallazgo
+// aislado 0.01/7 = 0.00143: era IMPOSIBLE reportar una relación, por fuerte
+// que fuera. Lo comprobé inyectando dos series con correlación 1.00 a 7 días
+// y el motor no las encontraba.
+//
+// El máximo sobre muchos lags sigue aproximadamente una Gumbel, así que
+// cuando el valor observado cae en la cola —donde el recuento se queda sin
+// resolución— el p sale del ajuste. Con evidencia empírica suficiente
+// (5 rotaciones o más por encima) manda el recuento, que no supone nada.
+// IMPORTANTE, sobre qué es este número.
+//
+// Por encima del piso empírico (1/(rotaciones+1), unos 0.0057 con 236 días)
+// el p es empírico y se interpreta como un p. Por debajo es una
+// EXTRAPOLACIÓN de la cola con un Gumbel ajustado por momentos, y medida
+// contra el nulo resulta anti-conservadora: sobre 1500 corridas de series
+// independientes de 236 días, la proporción con p < 0.01 dio 7.9% en vez de
+// 1%, y con p < 0.005 dio 2.3% en vez de 0.5%. Las rotaciones no son
+// independientes entre sí y la cola real es más gruesa que la del Gumbel.
+//
+// Por eso este valor NO se muestra como "probabilidad de que sea casualidad"
+// ni se compara contra 0.05: funciona como puntaje monótono, y el umbral de
+// decisión (BH con q = 0.005 sobre las 7 hipótesis) se eligió midiendo el
+// comportamiento de punta a punta, no por teoría. Medido así: 0 de 50
+// historiales independientes producen un hallazgo, y 20 de 20 con una
+// relación plantada de r≈0.8 la encuentran. El p empírico solo no sirve de
+// reemplazo: con q = 0.005 no detecta nada (el piso le queda arriba del
+// umbral) y con q = 0.05 informa falsos positivos en el 34% de los casos.
+// Si se toca el q, hay que volver a medir las dos cosas.
+function pColaMaxima(nulos, obs) {
+  const n = nulos.length;
+  if (!n) return 1;
+  const cuantos = nulos.filter((v) => v >= obs).length;
+  const emp = (cuantos + 1) / (n + 1);
+  if (cuantos >= 5) return emp;
+  const media = nulos.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(nulos.reduce((a, b) => a + (b - media) ** 2, 0) / n);
+  if (!(sd > 0)) return emp;
+  const beta = (sd * Math.sqrt(6)) / Math.PI;
+  const mu = media - 0.5772156649 * beta;
+  const pG = -Math.expm1(-Math.exp(-(obs - mu) / beta));
+  return Math.min(emp, Math.max(pG, 1e-9));
+}
+
+// q = 0.005, calibrado midiendo las dos cosas a la vez: cuántas relaciones
+// falsas inventa y cuántas verdaderas encuentra. El nulo por rotación es algo
+// optimista —el empalme circular mete un salto que la serie original no
+// tiene— así que el q nominal no se cumple y hay que medirlo:
+//
+//   q        falsos    encuentra r=0.50   encuentra r=0.82
+//   0.01       8%            65%               100%
+//   0.005      5%            50%               100%
+//   0.002      0%            30%                93%
+//
+// En 0.005 encuentra siempre las relaciones fuertes, la mitad de las
+// medianas, ninguna de r≈0.29, y se equivoca el 5% de las veces. Bajar más
+// compra pureza a cambio de quedarse ciego.
+function calcularCrossCorr(scores, maxLag = 30, q = 0.005, fechas = null) {
+  const candidatos = [];
   for (const [src, dst, desc] of CROSS_HIPOTESIS) {
-    const a = scores[src],
-      b = scores[dst];
-    if (!a || !b || a.length < 21) continue;
+    // Los días se cuentan en el calendario, no en la lista de registros.
+    const a = serieCalendario(scores[src], fechas);
+    const b = serieCalendario(scores[dst], fechas);
+    // Con menos de 3·maxLag días no quedan rotaciones limpias para armar el
+    // nulo. Antes que inventar un umbral, no se afirma nada.
+    if (!a || !b || a.length < 3 * maxLag) continue;
     let mejorR = 0,
-      mejorLag = 0;
+      mejorLag = 0,
+      mejorPares = 0;
     for (let lag = 1; lag <= Math.min(maxLag, a.length - 5); lag++) {
-      const r = crossCorr(a, b, lag);
+      const { r, pares } = crossCorrCal(a, b, lag);
       if (Math.abs(r) > Math.abs(mejorR)) {
         mejorR = r;
         mejorLag = lag;
+        mejorPares = pares;
       }
     }
-    if (Math.abs(mejorR) >= umbral) {
-      resultados.push({ src, dst, desc, lag: mejorLag, r: +mejorR.toFixed(3) });
-    }
+    if (!mejorLag) continue;
+    const nulos = nullCrossCorrCal(a, b, maxLag);
+    if (!nulos.length) continue;
+    // +1 arriba y abajo: un p empírico nunca puede ser exactamente 0.
+    const p = pColaMaxima(nulos, Math.abs(mejorR));
+    candidatos.push({
+      src, dst, desc, lag: mejorLag, r: +mejorR.toFixed(3), p, pares: mejorPares,
+    });
   }
-  return resultados.sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
+  // Benjamini-Hochberg sobre las hipótesis, igual que en los cruces de palabras
+  return filtrarPorEvidencia(candidatos, candidatos.length, q)
+    .sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
 }
 
 // ── Coherencia entre variables ──────────────────────────────────────────────
@@ -4406,6 +5382,8 @@ const TPRO = {
 
     // ── Predictibilidad ──
     predEtiquetas: { reloj: "reloj", clima: "clima", mixto: "mixto", estable: "estable" },
+    predSinEvidencia:
+      "no se pudo medir — no hay días registrados dentro del horizonte evaluado",
     predSinVentaja: "puro clima",
     predSinVentajaNota: "«Puro clima» quiere decir que tratar de adivinar cómo va a estar un día en particular no sirve: le acertás más suponiendo que vas a andar como de costumbre.",
 
@@ -4702,6 +5680,8 @@ const TPRO = {
     precSueno: (antes, norma, diff) => `sleep on the 2 prior nights: ${antes}h · your norm ${norma}h · difference ${diff}h`,
 
     predEtiquetas: { reloj: "clock", clima: "weather", mixto: "mixed", estable: "stable" },
+    predSinEvidencia:
+      "could not be measured — no recorded days within the horizon evaluated",
     predSinVentaja: "pure weather",
     predSinVentajaNota: "\"Pure weather\" means trying to guess how any particular day will go doesn't help: you get closer by assuming you'll be your usual self.",
 
@@ -4867,40 +5847,47 @@ const REVERSION_MIN_PTS = 20;
 // ("viene descendente 1 día, pero en los últimos 3 días se da vuelta").
 const TENDENCIA_MIN_DIAS = 3;
 
-function calcularSTL(scores, n) {
+function calcularSTL(scores, n, fechas = null) {
   if (n < 30) return [];
   const VENTANA = 7;
   const resultados = [];
+  const prom = (a) => {
+    const f = a.filter(Number.isFinite);
+    return f.length ? f.reduce((s, x) => s + x, 0) / f.length : null;
+  };
 
   for (let v = 0; v < 6; v++) {
-    const serie = scores[v];
-    // Media móvil centrada
-    const tendencia = serie.map((_, i) => {
-      const desde = Math.max(0, i - Math.floor(VENTANA / 2));
-      const hasta = Math.min(n - 1, i + Math.floor(VENTANA / 2));
-      const ventana = serie.slice(desde, hasta + 1);
-      return ventana.reduce((s, x) => s + x, 0) / ventana.length;
-    });
+    // Todo en días de calendario. Antes la "ventana de 7 días" eran 7
+    // registros y "la última semana" los últimos 7 registros: con días sin
+    // anotar, eso podía abarcar tres semanas y la tendencia se comparaba
+    // contra un tramo de otra época.
+    const cal = serieCalendario(scores[v], fechas);
+    const nc = cal.length;
+    if (nc < 14) continue;
+    const media = Math.floor(VENTANA / 2);
+    const tendencia = cal.map((_, i) =>
+      prom(cal.slice(Math.max(0, i - media), Math.min(nc - 1, i + media) + 1)));
 
-    // Comparar tendencia últimos 7 días vs 7 días anteriores
-    if (n < 14) continue;
-    const reciente = tendencia.slice(-7);
-    const anterior = tendencia.slice(-14, -7);
-    const mediaRec = reciente.reduce((s, x) => s + x, 0) / reciente.length;
-    const mediaAnt = anterior.reduce((s, x) => s + x, 0) / anterior.length;
+    // Comparar tendencia últimos 7 días vs los 7 días anteriores
+    const mediaRec = prom(tendencia.slice(-7));
+    const mediaAnt = prom(tendencia.slice(-14, -7));
+    if (mediaRec === null || mediaAnt === null) continue;
     const delta = mediaRec - mediaAnt;
 
     if (Math.abs(delta) < 8) continue; // cambio no significativo
 
-    // Contar días consecutivos en la misma dirección
+    // Días de calendario consecutivos en la misma dirección. Un día sin
+    // anotar corta la cuenta: no se puede afirmar que siguió bajando.
     const dir = delta > 0 ? 1 : -1;
     let diasConsecutivos = 0;
-    for (let i = tendencia.length - 1; i > 0; i--) {
-      if ((tendencia[i] - tendencia[i - 1]) * dir > 0) {
-        diasConsecutivos++;
-      } else break;
+    for (let i = nc - 1; i > 0; i--) {
+      const a = tendencia[i], b = tendencia[i - 1];
+      if (a === null || b === null) break;
+      if ((a - b) * dir > 0) diasConsecutivos++;
+      else break;
     }
     diasConsecutivos = Math.max(diasConsecutivos, 1);
+    const serie = scores[v];
 
     // ── Reversión reciente ──
     // La tendencia mira la media de la última semana, que arrastra lo que pasó
@@ -4910,16 +5897,21 @@ function calcularSTL(scores, n) {
     // en contra y el recorrido supera REVERSION_MIN_PTS.
     let reversion = null;
     {
-      const s = scores[v];
+      // También en días de calendario, y sobre el último día ANOTADO: decir
+      // "cuatro días seguidos subiendo" exige cuatro días seguidos.
+      let fin = nc - 1;
+      while (fin >= 0 && !Number.isFinite(cal[fin])) fin--;
       let seguidos = 1;
-      for (let i = s.length - 1; i > 0 && seguidos < 8; i--) {
-        if ((s[i] - s[i - 1]) * dir < 0) seguidos++;
+      for (let i = fin; i > 0 && seguidos < 8; i--) {
+        const a = cal[i], b = cal[i - 1];
+        if (!Number.isFinite(a) || !Number.isFinite(b)) break;
+        if ((a - b) * dir < 0) seguidos++;
         else break;
       }
-      if (seguidos >= REVERSION_MIN_DIAS) {
-        const desde = s[s.length - seguidos];
-        const hasta = s[s.length - 1];
-        if (Math.abs(hasta - desde) >= REVERSION_MIN_PTS) {
+      if (fin >= 0 && seguidos >= REVERSION_MIN_DIAS) {
+        const desde = cal[fin - seguidos + 1];
+        const hasta = cal[fin];
+        if (Number.isFinite(desde) && Math.abs(hasta - desde) >= REVERSION_MIN_PTS) {
           reversion = { dias: seguidos, desde: Math.round(desde), hasta: Math.round(hasta) };
         }
       }
@@ -4937,7 +5929,11 @@ function calcularSTL(scores, n) {
       delta: Math.round(delta),
       dir: dir > 0 ? "ascendente" : "descendente",
       diasConsecutivos,
-      valorActual: Math.round(tendencia[tendencia.length - 1]),
+      // El último día del calendario puede no estar anotado: se informa el
+      // último valor que existe de verdad.
+      valorActual: Math.round(
+        [...tendencia].reverse().find(Number.isFinite) ?? mediaRec,
+      ),
       reversion,
       soloReversion,
     });
@@ -5190,9 +6186,26 @@ function hmmLogsumexp(arr) {
   return m + Math.log(arr.reduce((s, x) => s + Math.exp(x - m), 0));
 }
 
-function hmmEntrenar(X, K, rng, iters = 60) {
+// Dónde arranca un tramo de días seguidos. Un hueco de 9 días no es una
+// transición: el modelo la contaba como "de la fase A se pasa a la B al día
+// siguiente". Cada tramo de días consecutivos se trata como una secuencia
+// propia, con su propio arranque.
+function hmmTramos(fechas, n) {
+  const esInicio = Array(n).fill(false);
+  esInicio[0] = true;
+  if (!fechas || fechas.length !== n) return esInicio;
+  const dias = diasDesdeInicio(fechas, n);
+  for (let t = 1; t < n; t++) if (dias[t] - dias[t - 1] !== 1) esInicio[t] = true;
+  return esInicio;
+}
+
+function hmmEntrenar(X, K, rng, iters = 60, esInicio = null) {
   const n = X.length, D = X[0].length;
   const VAR_MIN = 0.05;
+  const inicio = esInicio || hmmTramos(null, n);
+  // Último día de cada tramo: ahí termina una secuencia.
+  const esFin = Array(n).fill(false);
+  for (let t = 0; t < n; t++) esFin[t] = t === n - 1 || inicio[t + 1];
 
   let pi = Array(K).fill(1 / K);
   let A = Array(K).fill(0).map((_, i) =>
@@ -5211,34 +6224,66 @@ function hmmEntrenar(X, K, rng, iters = 60) {
   for (let it = 0; it < iters; it++) {
     // E-step: forward-backward en espacio log (sin underflow)
     const logB = X.map(x => Array(K).fill(0).map((_, k) => logN(x, k)));
-    const logAlpha = [Array(K).fill(0).map((_, k) => Math.log(pi[k]) + logB[0][k])];
-    for (let t = 1; t < n; t++) {
-      logAlpha.push(Array(K).fill(0).map((_, k) =>
-        hmmLogsumexp(logAlpha[t - 1].map((la, j) => la + Math.log(A[j][k]))) + logB[t][k]));
+    const logAlpha = [];
+    for (let t = 0; t < n; t++) {
+      if (inicio[t]) {
+        logAlpha.push(Array(K).fill(0).map((_, k) => Math.log(pi[k]) + logB[t][k]));
+      } else {
+        logAlpha.push(Array(K).fill(0).map((_, k) =>
+          hmmLogsumexp(logAlpha[t - 1].map((la, j) => la + Math.log(A[j][k]))) + logB[t][k]));
+      }
     }
     const logBeta = Array(n).fill(0).map(() => Array(K).fill(0));
     for (let t = n - 2; t >= 0; t--) {
+      if (esFin[t]) continue; // fin de tramo: beta queda en 0
       for (let k = 0; k < K; k++) {
         logBeta[t][k] = hmmLogsumexp(
           Array(K).fill(0).map((_, j) => Math.log(A[k][j]) + logB[t + 1][j] + logBeta[t + 1][j]));
       }
     }
-    const logL = hmmLogsumexp(logAlpha[n - 1]);
+    // La verosimilitud es la suma de la de cada tramo, no la del último día.
+    let logL = 0;
+    const logLTramo = Array(n).fill(0);
+    {
+      let actual = 0;
+      for (let t = 0; t < n; t++) {
+        if (esFin[t]) {
+          actual = hmmLogsumexp(logAlpha[t]);
+          logL += actual;
+        }
+      }
+      // A cada día le corresponde la verosimilitud de SU tramo, para
+      // normalizar gamma y xi dentro del tramo.
+      let fin = -1;
+      for (let t = n - 1; t >= 0; t--) {
+        if (esFin[t]) fin = t;
+        logLTramo[t] = hmmLogsumexp(logAlpha[fin]);
+      }
+    }
 
     const gamma = logAlpha.map((la, t) =>
-      la.map((x, k) => Math.exp(x + logBeta[t][k] - logL)));
+      la.map((x, k) => Math.exp(x + logBeta[t][k] - logLTramo[t])));
     const xiSum = Array(K).fill(0).map(() => Array(K).fill(1e-10));
     for (let t = 0; t < n - 1; t++) {
+      if (esFin[t]) continue; // no hay transición por encima de un hueco
       for (let i = 0; i < K; i++) {
         for (let j = 0; j < K; j++) {
           xiSum[i][j] += Math.exp(
-            logAlpha[t][i] + Math.log(A[i][j]) + logB[t + 1][j] + logBeta[t + 1][j] - logL);
+            logAlpha[t][i] + Math.log(A[i][j]) + logB[t + 1][j] + logBeta[t + 1][j] - logLTramo[t]);
         }
       }
     }
 
     // M-step
-    pi = gamma[0].map(g => Math.max(g, 1e-6));
+    // pi sale del arranque de CADA tramo, no solo del primer día.
+    pi = Array(K).fill(0);
+    let nTramos = 0;
+    for (let t = 0; t < n; t++) {
+      if (!inicio[t]) continue;
+      nTramos++;
+      for (let k = 0; k < K; k++) pi[k] += gamma[t][k];
+    }
+    pi = pi.map(g => Math.max(g / Math.max(1, nTramos), 1e-6));
     const piSum = pi.reduce((a, b) => a + b, 0);
     pi = pi.map(p => p / piSum);
     for (let i = 0; i < K; i++) {
@@ -5260,18 +6305,23 @@ function hmmEntrenar(X, K, rng, iters = 60) {
   return { pi, A, mu, va, logL: logLPrev, K };
 }
 
-function hmmViterbi(X, modelo) {
+function hmmViterbi(X, modelo, esInicio = null) {
   const { pi, A, mu, va, K } = modelo;
   const n = X.length, D = X[0].length;
+  const inicio = esInicio || hmmTramos(null, n);
   const logN = (x, k) => {
     let s = 0;
     for (let d = 0; d < D; d++)
       s += -0.5 * Math.log(2 * Math.PI * va[k][d]) - ((x[d] - mu[k][d]) ** 2) / (2 * va[k][d]);
     return s;
   };
-  const delta = [Array(K).fill(0).map((_, k) => Math.log(pi[k]) + logN(X[0], k))];
-  const psi = [Array(K).fill(0)];
-  for (let t = 1; t < n; t++) {
+  const delta = [], psi = [];
+  for (let t = 0; t < n; t++) {
+    if (inicio[t]) {
+      delta.push(Array(K).fill(0).map((_, k) => Math.log(pi[k]) + logN(X[t], k)));
+      psi.push(Array(K).fill(-1)); // -1: acá no se viene de ningún día
+      continue;
+    }
     const dRow = [], pRow = [];
     for (let k = 0; k < K; k++) {
       let best = -Infinity, bestJ = 0;
@@ -5284,9 +6334,13 @@ function hmmViterbi(X, modelo) {
     }
     delta.push(dRow); psi.push(pRow);
   }
+  // El backtracking tampoco cruza huecos: cada tramo se cierra en su último día.
   const path = Array(n).fill(0);
-  path[n - 1] = delta[n - 1].indexOf(Math.max(...delta[n - 1]));
-  for (let t = n - 2; t >= 0; t--) path[t] = psi[t + 1][path[t + 1]];
+  for (let t = n - 1; t >= 0; t--) {
+    const finDeTramo = t === n - 1 || inicio[t + 1];
+    if (finDeTramo) path[t] = delta[t].indexOf(Math.max(...delta[t]));
+    else path[t] = psi[t + 1][path[t + 1]];
+  }
   return path;
 }
 
@@ -5309,6 +6363,8 @@ function fusionables(pa, pb, d) {
 }
 // Casos mínimos del mismo par de días para predecir mañana con ellos.
 const HMM_MIN_CASOS_DIA = 5;
+// Hueco máximo, en días sin anotar, que no corta una fase en dos.
+const HMM_PUENTE = 2;
 
 function calcularHMM(scores, n, fechas) {
   if (n < HMM_MIN_DIAS) return null;
@@ -5324,19 +6380,26 @@ function calcularHMM(scores, n, fechas) {
   const X = Array(n).fill(0).map((_, t) =>
     Array(D).fill(0).map((_, v) => (scores[v][t] - mus[v]) / sds[v]));
 
+  // Qué días son consecutivos de verdad. Todo lo que tiene que ver con el
+  // paso del tiempo —entrenamiento, Viterbi, duraciones, transiciones— se
+  // corta acá.
+  const esInicio = hmmTramos(fechas, n);
+  const dias = fechas && fechas.length === n ? diasDesdeInicio(fechas, n) : null;
+  const seguidos = (t) => !dias || dias[t + 1] - dias[t] === 1;
+
   // Selección de K por BIC, con 4 reinicios por K (semillas fijas)
   let mejor = null;
   for (const K of [2, 3, 4, 5]) {
     for (let r = 0; r < 4; r++) {
       const rng = hmmRng(1000 * K + r);
-      const m = hmmEntrenar(X, K, rng);
+      const m = hmmEntrenar(X, K, rng, 60, esInicio);
       const p = (K - 1) + K * (K - 1) + 2 * K * D;
       const bic = -2 * m.logL + p * Math.log(n);
       if (!mejor || bic < mejor.bic) mejor = { ...m, bic };
     }
   }
 
-  const pathViterbi = hmmViterbi(X, mejor);
+  const pathViterbi = hmmViterbi(X, mejor, esInicio);
   let K = mejor.K;
 
   // ── Fusión de fases con perfiles casi iguales ──
@@ -5439,13 +6502,32 @@ function calcularHMM(scores, n, fechas) {
     const idxs = pathR.map((p, t) => p === k ? t : -1).filter(t => t >= 0);
     const perfil = Array(D).fill(0).map((_, v) =>
       idxs.length ? Math.round(mean(idxs.map(t => scores[v][t]))) : 0);
+    // "Esta fase dura 5 días" tiene que querer decir cinco días de
+    // calendario. Antes contaba registros: con un hueco de dos semanas en el
+    // medio, dos rachas de 2 y 3 días se informaban como una de 5. Y contar
+    // solo días anotados también miente, para el otro lado: un día sin
+    // anotar en medio de una fase de 4 días la parte en dos de 2. Un hueco
+    // de hasta HMM_PUENTE días entre dos días de la misma fase se considera
+    // parte de la fase; uno más largo la corta.
     const rachas = [];
-    let len = 0;
-    for (let t = 0; t < n; t++) {
-      if (pathR[t] === k) len++;
-      else if (len > 0) { rachas.push(len); len = 0; }
+    {
+      let ini = null, prev = null;
+      const cerrar = () => {
+        if (ini === null) return;
+        rachas.push(dias ? dias[prev] - dias[ini] + 1 : prev - ini + 1);
+        ini = null;
+      };
+      for (let t = 0; t < n; t++) {
+        if (pathR[t] !== k) continue;
+        const hueco = ini !== null && dias ? dias[t] - dias[prev] - 1 : 0;
+        const sigue =
+          ini !== null && pathR[prev] === k && hueco <= HMM_PUENTE &&
+          !pathR.slice(prev + 1, t).some((p) => p !== k);
+        if (!sigue) { cerrar(); ini = t; }
+        prev = t;
+      }
+      cerrar();
     }
-    if (len > 0) rachas.push(len);
 
     // La etiqueta sale de etiquetaPerfil, la misma que usan los grupos.
     // Antes se armaba acá a mano, en castellano fijo —así que en inglés las
@@ -5513,6 +6595,10 @@ function calcularHMM(scores, n, fechas) {
     const cuenta = Array(K).fill(0);
     let casos = 0;
     for (let t = 0; t < n - 1; t++) {
+      // pathR[t+1] es el próximo REGISTRO, que no siempre es mañana. Si entre
+      // los dos hay días sin anotar, ese par no dice nada sobre el día
+      // siguiente y no se cuenta.
+      if (!seguidos(t)) continue;
       if (fechas[t].getDay() === dowHoy && pathR[t] === hoyR) {
         cuenta[pathR[t + 1]]++;
         casos++;
@@ -6413,8 +7499,20 @@ const PRECURSOR_OBJETIVOS = [
   },
 ];
 
-function calcularPrecursores(scores, n, registros) {
+function calcularPrecursores(scores, n, registros, fechas = null) {
   if (n < 30) return null;
+  // "El día antes" es el día antes en el calendario, no el registro anterior.
+  // Con días sin anotar, scores[v][i-1] podía ser de una semana atrás, y el
+  // análisis decía "el día previo a los días bajos venías con poca
+  // actividad" mirando un día cualquiera.
+  const diasP = fechas && fechas.length === n ? diasDesdeInicio(fechas, n) : null;
+  const porDiaP = new Map();
+  if (diasP) diasP.forEach((d, i) => { if (!porDiaP.has(d)) porDiaP.set(d, i); });
+  const antesDe = (i, k) => {
+    if (!diasP) return i - k >= 0 ? i - k : null;
+    const j = porDiaP.get(diasP[i] - k);
+    return j === undefined ? null : j;
+  };
   const NOMBRES = ["C1 conciencia", "C2 pensamientos", "F1 fuerza", "F2 emociones", "M1 actividad", "M2 ganancias"];
   const K = Math.max(5, Math.round(n * 0.08));
 
@@ -6435,7 +7533,9 @@ function calcularPrecursores(scores, n, registros) {
       .map((v, i) => ({ v, i }))
       .sort((a, b) => (obj.dir < 0 ? a.v - b.v : b.v - a.v))
       .slice(0, K)
-      .filter((e) => e.i >= 2);
+      // Sirve el extremo que tenga anotado al menos uno de sus dos días
+      // previos de calendario. Sin eso no hay nada que mirar "antes".
+      .filter((e) => e.i >= 2 && (antesDe(e.i, 1) !== null || antesDe(e.i, 2) !== null));
     if (extremos.length < 4) { omitidos.push(obj.id); continue; }
 
     // Los extremos deben ser realmente distintos de un día promedio.
@@ -6460,7 +7560,13 @@ function calcularPrecursores(scores, n, registros) {
     const diffsActividad = [];
     for (let v = 0; v < 6; v++) {
       const antes = [];
-      for (const { i } of extremos) antes.push(scores[v][i - 1], scores[v][i - 2]);
+      for (const { i } of extremos) {
+        for (const k of [1, 2]) {
+          const j = antesDe(i, k);
+          if (j !== null && Number.isFinite(scores[v][j])) antes.push(scores[v][j]);
+        }
+      }
+      if (antes.length < 4) continue;
       const norma = mean(scores[v]);
       const diff = mean(antes) - norma;
       if (v === 0 || v === 2 || v === 4) diffsActividad.push(diff);
@@ -6474,8 +7580,10 @@ function calcularPrecursores(scores, n, registros) {
     if (suenoOk) {
       const antesS = [];
       for (const { i } of extremos) {
-        if (suenoVals[i - 1] > 0) antesS.push(suenoVals[i - 1]);
-        if (suenoVals[i - 2] > 0) antesS.push(suenoVals[i - 2]);
+        for (const k of [1, 2]) {
+          const j = antesDe(i, k);
+          if (j !== null && suenoVals[j] > 0) antesS.push(suenoVals[j]);
+        }
       }
       if (antesS.length >= 4) {
         const diffS = mean(antesS) - suenoNorma;
@@ -6586,16 +7694,61 @@ function calcularPredictibilidad(scores, fechas, n) {
 
   const resultados = [];
   for (let v = 0; v < 6; v++) {
-    let mae = 0, usadas = 0;
+    let mae = 0, usadas = 0, comprobadas = 0;
     for (const o of origins) {
       const sT = scores.map((x) => x.slice(0, o));
-      const real = scores[v].slice(o, o + H);
-      const p = pipelineAuto(sT[v], H, fechas.slice(0, o), fechas.slice(o, o + H), v, sT);
-      if (!p.predicciones || p.predicciones.length < real.length) continue;
-      mae += mean(real.map((r, i) => Math.abs(r - p.predicciones[i])));
+      // Los H días siguientes al corte, y las observaciones que caen en esos
+      // días. Antes se comparaba contra los H registros siguientes: para
+      // alguien que anota día por medio, el "índice de predictibilidad a 7
+      // días" medía en realidad 14.
+      const fFut = [];
+      for (let k = 1; k <= H; k++) {
+        const d = new Date(fechas[o - 1]);
+        d.setDate(d.getDate() + k);
+        fFut.push(d);
+      }
+      const p = pipelineAuto(sT[v], H, fechas.slice(0, o), fFut, v, sT);
+      if (!p.predicciones || p.predicciones.length < H) continue;
+      const porDia = paresPorFecha(fechas, o, H);
+      const difs = [];
+      if (porDia !== null) {
+        // Hay calendario: solo cuentan los días con observación. Que no haya
+        // NINGUNA no es lo mismo que no tener fechas — antes caía a comparar
+        // por posición y el índice daba 100% sin haber comprobado nada.
+        // Una diferencia NaN no es una comprobación. Con un predictor roto el
+        // motor informaba indice NaN sobre 42 "comprobaciones" sin un solo
+        // número válido adentro.
+        for (const [h, idx] of porDia) {
+          const real = scores[v][idx], est = p.predicciones[h - 1];
+          if (Number.isFinite(real) && Number.isFinite(est)) difs.push(Math.abs(real - est));
+        }
+      } else {
+        const real = scores[v].slice(o, o + H);
+        real.forEach((r, i) => {
+          if (Number.isFinite(r) && Number.isFinite(p.predicciones[i]))
+            difs.push(Math.abs(r - p.predicciones[i]));
+        });
+      }
+      if (!difs.length) continue;
+      mae += mean(difs);
       usadas++;
+      comprobadas += difs.length;
     }
-    mae = usadas > 0 ? mae / usadas : Infinity;
+    // Una ventana con una sola observación acertada no es "100% predecible".
+    // Hace falta un mínimo de evidencia antes de publicar un número: tres
+    // ventanas y diez predicciones comprobadas. Medido con 28 registros
+    // semanales, el motor informaba 100% en las seis variables a partir de
+    // una única comprobación.
+    const MIN_VENTANAS = 3, MIN_COMPROBADAS = 10;
+    if (usadas < MIN_VENTANAS || comprobadas < MIN_COMPROBADAS) {
+      resultados.push({
+        v, variable: NOMBRES[v], indice: null, mae: null, sd: null,
+        etiquetaKey: "sinDatos", sinVentaja: false, sinEvidencia: true,
+        ventanas: usadas, comprobadas,
+      });
+      continue;
+    }
+    mae = mae / usadas;
     const mu = mean(scores[v]);
     const sd = Math.sqrt(mean(scores[v].map((x) => (x - mu) ** 2))) || 1;
     const indice = clamp(1 - mae / sd, 0, 1);
@@ -6609,7 +7762,10 @@ function calcularPredictibilidad(scores, fechas, n) {
     else if (indice >= 0.55) etiquetaKey = "reloj"; // sigue un patrón fiable
     else if (indice <= 0.35) etiquetaKey = "clima"; // solo observable, no predecible
     else etiquetaKey = "mixto";
-    resultados.push({ v, variable: NOMBRES[v], indice, mae, sd, etiquetaKey, sinVentaja });
+    resultados.push({
+      v, variable: NOMBRES[v], indice, mae, sd, etiquetaKey, sinVentaja,
+      ventanas: usadas, comprobadas,
+    });
   }
   return resultados;
 }
@@ -6621,8 +7777,13 @@ function correrAnalisisPro() {
 
   // Verificar cache
   const lastTs = registros[n - 1]?.ts || "";
+  // Los espontáneos no están en `registros` (que son solo los diarios), pero
+  // calcularScores sí los usa para F1 y F2. Sin ellos en la huella, agregar
+  // un momento cambiaba el análisis y la caché devolvía el anterior.
+  const huella = huellaRegistros(registros) + "+" +
+    huellaRegistros(obtenerRegistros().filter((r) => r.tipo === "espontaneo"));
   const cache = proGetCache();
-  if (cache && cache.lastTs === lastTs && cache.n === n) {
+  if (cache && cache.huella === huella) {
     mostrarResultadosPro(cache.resultado);
     return;
   }
@@ -6634,8 +7795,8 @@ function correrAnalisisPro() {
   const changepoints6 = scores.map((s) => (n >= 45 ? detectarChangepoints(s) : []));
 
   // Cross-correlación
-  const crossCorrs = n >= 21 ? calcularCrossCorr(scores) : [];
-  const stlResultados = n >= 30 ? calcularSTL(scores, n) : [];
+  const crossCorrs = n >= 21 ? calcularCrossCorr(scores, 30, 0.005, fechas) : [];
+  const stlResultados = n >= 30 ? calcularSTL(scores, n, fechas) : [];
 
   // Coherencia
   const coherencia = calcularCoherencia(scores);
@@ -6644,7 +7805,7 @@ function correrAnalisisPro() {
   const clustering = calcularClustering(scores, n, fechas);
 
   // Precursores y predictibilidad
-  const precursores = calcularPrecursores(scores, n, registros);
+  const precursores = calcularPrecursores(scores, n, registros, fechas);
   const predictibilidad = calcularPredictibilidad(scores, fechas, n);
 
   // Secuencias ocultas (HMM)
@@ -6690,7 +7851,7 @@ function correrAnalisisPro() {
   };
 
   // Guardar cache
-  proSetCache({ lastTs, n, resultado });
+  proSetCache({ huella, lastTs, n, resultado });
   mostrarResultadosPro(resultado);
 }
 
@@ -7032,11 +8193,19 @@ function mostrarResultadosPro(r) {
   if (r.predictibilidad) {
     html += `<div class="pro-section"><div class="pro-title">${P.secPredictibilidad}</div>`;
     html += intro(P.introPredictibilidad);
-    const orden = [...r.predictibilidad].sort((a, b) => b.indice - a.indice);
+    // Las que no se pudieron medir van al final, sin barra ni porcentaje.
+    const orden = [...r.predictibilidad].sort(
+      (a, b) => (b.indice ?? -1) - (a.indice ?? -1),
+    );
     for (const p of orden) {
+      const nombreVar = p.v !== undefined ? NV[p.v] : p.variable;
+      if (p.sinEvidencia || p.indice === null || p.indice === undefined) {
+        // Ninguna ventana tenía observaciones en el horizonte evaluado.
+        html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><em>${P.predSinEvidencia}</em></div>`;
+        continue;
+      }
       const llenos = Math.round(p.indice * 20);
       const barra = "█".repeat(llenos) + "░".repeat(20 - llenos);
-      const nombreVar = p.v !== undefined ? NV[p.v] : p.variable;
       const etiq = p.etiquetaKey ? P.predEtiquetas[p.etiquetaKey] : p.etiqueta;
       // Con 0% la barra mentía: decía "cero predictibilidad" cuando lo que
       // pasa es que adivinar el día no le gana a suponer lo de siempre.
@@ -7592,7 +8761,7 @@ function generarInforme(registrosTodos, modo, opts) {
   }
 
   // ── Precursores ──
-  const prec = calcularPrecursores(scores, n, regs);
+  const prec = calcularPrecursores(scores, n, regs, fechas);
   if (prec && prec.objetivos.length) {
     sec(I.secPrecursores);
     p(`<span class="dim">${esc(I.precursoresIntro)}</span>`);
@@ -7820,6 +8989,8 @@ function exportarCSV() {
     "mCreacion","mCierre","mSanacion","mDano","mSurgir","mTerminar",
     "mNuevo","mTerminado",
     "nota",
+    "origen", // de los registros espontáneos: sin esta columna, exportar e
+              // importar lo borraba en silencio
     "ts","tipo"
   ];
   const encabezados = COLS.join(",");
