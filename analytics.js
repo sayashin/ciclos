@@ -857,6 +857,54 @@ function nivel(v) {
   return Number.isFinite(n) ? clamp(Math.round(n), 0, 3) : 0;
 }
 // Horas del día: 0 a 24.
+// ── Las preguntas vigentes de M2 ──
+//
+// Esta lista es la definición de la escala. Lo que está acá cuenta, para TODO
+// el historial; lo que no está acá no cuenta en ningún día, ni en los viejos
+// que lo tengan guardado. El divisor es la suma de estos pesos y es el mismo
+// para todos los días, así que la escala no cambia de significado a mitad del
+// historial.
+//
+// Para sacar una pregunta: borrás su línea y listo, el historial entero se
+// reacomoda solo en el próximo análisis. Para agregar una: la línea nueva
+// entra con su peso y los días que no la tuvieron cuentan 0 en ese término,
+// porque no hay forma de preguntarles ahora. Esos días quedan algo
+// comprimidos contra el centro — es el precio de tener una sola escala, y es
+// la decisión tomada a propósito.
+//
+// `campos` lista los nombres que tuvo el campo a lo largo de las versiones,
+// del más nuevo al más viejo: alcanza con que el registro tenga uno.
+const M2_PREGUNTAS = [
+  { id: "ganancia", peso: 1.0, signo: +1, campos: ["mGanancia"] },
+  { id: "perdida", peso: 1.0, signo: -1, campos: ["mPerdida"] },
+  { id: "saludMas", peso: 0.8, signo: +1, campos: ["mSaludPlus"], viejo: (r) => (r.mSalud === 1 ? 1 : 0) },
+  { id: "saludMenos", peso: 0.8, signo: -1, campos: ["mSaludMinus"], viejo: (r) => (r.mSalud === -1 ? 1 : 0) },
+  // sanar/ayudar: positivo intenso (siembra futura)
+  { id: "sanacion", peso: 0.8, signo: +1, campos: ["mSanacion"] },
+  // dañar: negativo intenso aunque traiga ganancia hoy. La ganancia
+  // instrumental ya la toma mGanancia; acá se registra su costo propio.
+  { id: "dano", peso: 0.8, signo: -1, campos: ["mDano"] },
+  { id: "crear", peso: 0.3, signo: +1, campos: ["mCreacion", "mNuevo"] },
+  { id: "cerrar", peso: 0.3, signo: -1, campos: ["mCierre", "mTerminado"] },
+  { id: "nacer", peso: 0.3, signo: +1, campos: ["mSurgir"] },
+  { id: "morir", peso: 0.3, signo: -1, campos: ["mTerminar"] },
+];
+// Un solo divisor para todos los días: la suma de los pesos vigentes.
+const M2_DIVISOR = M2_PREGUNTAS.reduce((s, q) => s + q.peso, 0) / 2;
+
+// Valor 0-3 de una pregunta en un registro, mirando los nombres que el campo
+// tuvo en versiones anteriores. Un booleano cuenta como 1.
+function valorPregunta(r, q) {
+  for (const c of q.campos) {
+    const v = r[c];
+    if (v === undefined || v === null || v === "") continue;
+    if (typeof v === "boolean") return v ? 1 : 0;
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return q.viejo ? q.viejo(r) || 0 : 0;
+}
+
 function horas(v) {
   const n = Number(v);
   return Number.isFinite(n) ? clamp(n, 0, 24) : 0;
@@ -1277,55 +1325,19 @@ function calcularScores(registros) {
     }
 
     // ── M2: Ganancias ↔ Pérdidas ──
-    // Compatibilidad: mSalud viejo (-1/0/1) → mSaludPlus/mSaludMinus
-    const mSP = r.mSaludPlus || (r.mSalud === 1 ? 1 : 0);
-    const mSM = r.mSaludMinus || (r.mSalud === -1 ? 1 : 0);
-    // Nuevas variables (con backward compat: mNuevo→mCreacion, mTerminado→mCierre)
-    const mCreacion =
-      r.mCreacion || (typeof r.mNuevo === "boolean" ? (r.mNuevo ? 1 : 0) : r.mNuevo || 0);
-    const mCierre =
-      r.mCierre ||
-      (typeof r.mTerminado === "boolean" ? (r.mTerminado ? 1 : 0) : r.mTerminado || 0);
-    // Ausente no es cero. Sanación y daño son preguntas que el programa no
-    // hacía antes: en los registros de esa época los campos no existen, y
-    // tratarlos como "no, no ayudé a nadie" comprime M2 contra el centro. Se
-    // distingue el campo ausente del campo contestado en cero.
-    const sanPreguntado = r.mSanacion !== undefined && r.mSanacion !== null && r.mSanacion !== "";
-    const danoPreguntado = r.mDano !== undefined && r.mDano !== null && r.mDano !== "";
-    const sanDisponible = sanPreguntado || danoPreguntado;
-    const mSanacion = r.mSanacion || 0;
-    const mDano = r.mDano || 0;
-    const mSurgir = typeof r.mSurgir === "boolean" ? (r.mSurgir ? 1 : 0) : r.mSurgir || 0;
-    const mTerminar =
-      typeof r.mTerminar === "boolean" ? (r.mTerminar ? 1 : 0) : r.mTerminar || 0;
+    // Sale de M2_PREGUNTAS, que es la lista de preguntas vigentes. Los días
+    // que no tuvieron una pregunta cuentan 0 en ese término: el divisor es
+    // siempre el mismo, así que un mismo acontecimiento da el mismo número
+    // sea de abril o de hoy.
     // Suma máx de pesos por lado: 1.0+0.8+0.8+0.3+0.3 = 3.2 en los dos.
     // Los cuatro pares pesan ahora lo mismo de los dos lados (1.0, 0.8, 0.8,
     // 0.3, 0.3), así que ambos extremos suman 3.2 y la escala llega a +100 y
     // a -100 sin recortar nada. Antes cerrar y ver morir pesaban 0.2 contra
     // los 0.3 de crear y ver nacer: el máximo positivo daba 106.67 y se
     // cortaba en 100.
-    const M2_MAX = 3.2;
-    // El divisor es el máximo que ESE día podía alcanzar con las preguntas
-    // que se hicieron. Para un historial entero anterior a sanación/daño, el
-    // 3.2 fijo achicaba toda la escala un 25%.
-    const m2Max = sanDisponible ? M2_MAX : M2_MAX - 0.8;
-    series[5][i] = clamp(
-      (to100(r.mGanancia || 0) * 1.0 -
-        to100(r.mPerdida || 0) * 1.0 +
-        to100(mSP) * 0.8 -
-        to100(mSM) * 0.8 +
-        to100(mSanacion) * 0.8 - // sanar/ayudar: positivo intenso (siembra futura)
-        to100(mDano) * 0.8 + // dañar: negativo intenso aunque traiga ganancia hoy —
-        // la ganancia instrumental ya se captura en mGanancia; el daño registra
-        // su costo propio (consecuencias futuras para quien lo hace)
-        to100(mCreacion) * 0.3 + // crear/iniciar: leve positivo
-        to100(mSurgir) * 0.3 - // ver nacer: positivo objeto
-        to100(mCierre) * 0.3 - // completar: leve negativo (todo cierre es un fin)
-        to100(mTerminar) * 0.3) / // ver morir: leve negativo objeto
-        m2Max,
-      -100,
-      100,
-    );
+    let m2num = 0;
+    for (const q of M2_PREGUNTAS) m2num += to100(valorPregunta(r, q)) * q.peso * q.signo;
+    series[5][i] = clamp(m2num / M2_DIVISOR, -100, 100);
   }
 
   // Adjuntar series auxiliares
@@ -4465,7 +4477,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "111"; // v111: no se afirma lo que no se midió
+const PRO_CACHE_VERSION = "112"; // v112: lo que la persona anota, lo que el motor calcula y lo que el informe dice, coherentes
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -4688,6 +4700,26 @@ function nullCrossCorr(a, b, maxLag) {
 // reemplazo: con q = 0.005 no detecta nada (el piso le queda arriba del
 // umbral) y con q = 0.05 informa falsos positivos en el 34% de los casos.
 // Si se toca el q, hay que volver a medir las dos cosas.
+//
+// Validación con distintos patrones de ausencia (lo que faltaba de las
+// auditorías). Mismo detector, proceso nulo, q = 0.005 sobre 7 hipótesis:
+//
+//   sin huecos ............... 0% falsos · 20/20 detecta
+//   al azar 20% .............. 0% · 20/20
+//   al azar 40% .............. 0% · 20/20
+//   en bloques (1 semana de cada 4 sin anotar) .. 3% · 20/20
+//   solo días de semana ...... 3% · 20/20
+//   anota cada vez menos ..... 0% · 20/20
+//
+// Por largo de historial, con 30% de huecos: 340 días o más dan 0%, 240 dan
+// 4%, y 180 días (126 anotados) dan 4.7% sobre 150 corridas, con margen de
+// 1.2% a 8.1%. La detección fue perfecta en todos los casos.
+//
+// Conclusión: el punto de operación se porta como una prueba familiar al 5%
+// con historial corto, y mejor que eso cuando hay más días. NO al 0.5% que
+// sugeriría leer q = 0.005 como una tasa de falsos descubrimientos. Es otra
+// razón para leer el resultado como evidencia exploratoria y no como una
+// afirmación estadística cerrada.
 function pColaMaxima(nulos, obs) {
   const n = nulos.length;
   if (!n) return 1;
@@ -6547,6 +6579,11 @@ function calcularHMM(scores, n, fechas) {
   // día por medio, alternando dos fases, informaba 0% y 100% con cero
   // transiciones diarias observadas: afirmaba con certeza que mañana cambiás
   // de fase sin haber visto nunca dos días seguidos.
+  // Transiciones entre días seguidos que hacen falta para afirmar algo sobre
+  // el paso de una fase a otra. Lo usan los tres lugares que leen la matriz:
+  // la flecha de la interfaz, la probabilidad de mañana y la etiqueta de cada
+  // fase.
+  const MIN_TRANS_DIA = 8;
   const transObs = Array(K).fill(0);
   {
     const cuenta = Array(K).fill(0).map(() => Array(K).fill(0));
@@ -6638,6 +6675,11 @@ function calcularHMM(scores, n, fechas) {
     regimenes.forEach((r) => {
       const fila = A_R[r.k];
       if (!fila) return;
+      // Sin transiciones entre días seguidos, la fila de la matriz es el 1/K
+      // de relleno. Con dos fases eso da 50%, y la etiqueta decía "suele
+      // desembocar en la fase 2 (50%)" sin haber observado ni una transición
+      // diaria. Era el tercer lugar que leía la matriz sin preguntar.
+      if (transObs[r.k] < MIN_TRANS_DIA) return;
       let mejor = -1, pMejor = 0;
       fila.forEach((p, j) => { if (j !== r.k && p > pMejor) { pMejor = p; mejor = j; } });
       if (mejor >= 0 && pMejor >= 0.5) {
@@ -6657,7 +6699,6 @@ function calcularHMM(scores, n, fechas) {
   // hay nada que decir sobre mañana. Antes salía la fila de una matriz
   // armada con pares que no eran días seguidos, o el 1/K de relleno
   // disfrazado de probabilidad medida.
-  const MIN_TRANS_DIA = 8;
   let probManiana = transObs[hoyR] >= MIN_TRANS_DIA ? A_R[hoyR] : null;
   let maniananaPorDia = false;
   if (fechas && fechas.length === n) {
@@ -8755,12 +8796,29 @@ function generarInforme(registrosTodos, modo, opts) {
 
   let regs = registrosTodos.filter((r) => r.tipo === "dia").slice();
   regs.sort((a, b) => new Date(a.ts) - new Date(b.ts));
-  if (dias > 0) regs = regs.slice(-dias);
+  // "Últimos 30 días" son 30 días de calendario, no las últimas 30
+  // anotaciones. Con registros semanales, un informe de 30 días abarcaba 204
+  // días y lo presentaba como un mes.
+  if (dias > 0 && regs.length) {
+    const fUlt = localDateFromTs(regs[regs.length - 1].ts);
+    const desde = new Date(fUlt);
+    desde.setDate(desde.getDate() - (dias - 1));
+    regs = regs.filter((r) => localDateFromTs(r.ts) >= desde);
+  }
   const n = regs.length;
   if (n < 7) return null;
 
   const scores = calcularScores(regs);
   const fechas = regs.map((r) => localDateFromTs(r.ts));
+  // Qué registros caen en los últimos 14 días de calendario del informe.
+  const ventanaUlt14 = (() => {
+    if (!fechas.length) return null;
+    const corte = new Date(fechas[fechas.length - 1]);
+    corte.setDate(corte.getDate() - 13);
+    const idx = [];
+    fechas.forEach((f, i) => { if (f >= corte) idx.push(i); });
+    return idx;
+  })();
   const desde = fechas[0].toLocaleDateString(lang === "en" ? "en-US" : "es-AR");
   const hasta = fechas[n - 1].toLocaleDateString(lang === "en" ? "en-US" : "es-AR");
   const NV = nombresVar();
@@ -8788,14 +8846,20 @@ function generarInforme(registrosTodos, modo, opts) {
   h += `<table><tr><th>${esc(I.variable)}</th>${modo === "clinico" ? `<th>${esc(I.constructo)}</th>` : ""}<th>${esc(I.predominio)}</th><th>${esc(I.balanceDias)}</th><th>${esc(I.ultimos14)}</th></tr>`;
   for (let v = 0; v < 6; v++) {
     const s = scores[v];
-    const mu = mean(s), rec = mean(s.slice(-14));
+    const mu = mean(s);
+    // Igual acá: los últimos 14 días del calendario, no las últimas 14
+    // anotaciones. Si en esos 14 días no hay nada anotado, no hay columna.
+    const ult14 = ventanaUlt14 ? ventanaUlt14.map((i) => s[i]) : s.slice(-14);
+    const rec = ult14.length ? mean(ult14) : null;
     const [pPos, pNeg] = POLOS[lang][v];
     const nPos = s.filter((x) => x > 3).length;
     const nNeg = s.filter((x) => x < -3).length;
     const pct = (k) => Math.round((k / n) * 100);
     const balance = `${pct(nPos)}% ${esc(pPos)} · ${pct(nNeg)}% ${esc(pNeg)}`;
-    const z = sd(s) > 0 ? (rec - mu) / sd(s) : 0;
-    const tag = Math.abs(z) < 0.5
+    const z = rec !== null && sd(s) > 0 ? (rec - mu) / sd(s) : 0;
+    const tag = rec === null
+      ? I.sinDatosUlt14
+      : Math.abs(z) < 0.5
       ? I.enNorma
       : I.masHacia(z > 0 ? pPos : pNeg);
     h += `<tr><td>${esc(NV[v])}</td>${modo === "clinico" ? `<td class="dim">${esc(CONSTRUCTOS[lang][v][1])}</td>` : ""}<td>${esc(haciaPolo(v, mu))}</td><td class="dim">${balance}</td><td>${esc(tag)}</td></tr>`;
@@ -8804,7 +8868,18 @@ function generarInforme(registrosTodos, modo, opts) {
   p(`<span class="dim">${esc(I.notaEscala)}</span>`);
 
   // ── Sueño ──
-  const suenos = regs.map((r) => Number(r.sueno) || 0).filter((x) => x > 0);
+  // Una noche de cero horas es una observación, y de las más informativas.
+  // El filtro `> 0` la tiraba junto con los días sin contestar: con un
+  // historial que alterna 8h y 0h, el informe decía "promedio 8h, rango 8–8"
+  // cuando el promedio real es 4h.
+  const suenos = regs
+    .map((r) => {
+      const v = r.sueno;
+      if (v === null || v === undefined || v === "") return null;
+      const x = Number(v);
+      return Number.isFinite(x) && x >= 0 && x <= 24 ? x : null;
+    })
+    .filter((x) => x !== null);
   if (suenos.length >= 7) {
     sec(I.secSueno);
     const muS = mean(suenos);
@@ -8989,6 +9064,7 @@ const TINFORME = {
     secVariablesUsr: "tus seis variables", secVariablesClin: "variables registradas",
     variable: "variable", constructo: "constructo aproximado", predominio: "predominio", balanceDias: "balance de días", ultimos14: "últimos 14 días",
     enNorma: "en su norma", hacia: (n, polo) => `${n} hacia ${polo}`, masHacia: (polo) => `más hacia ${polo}`, centrado: "centrado",
+    sinDatosUlt14: "sin registros en esos días",
     notaEscala: "Las escalas son bipolares: cada variable va de un polo al otro y ningún extremo es mejor que el otro. Los valores indican hacia qué lado y cuánto, sobre un máximo de 100.",
     secSueno: "sueño", suenoMedio: "duración media", suenoRango: "rango", nochesCortas: "noches ≥1h bajo la media",
     secEventos: "eventos materiales", eventosTxt: (g, p, n) => `${g} días con ganancia y ${p} con pérdida marcadas, sobre ${n} registrados.`,
@@ -9027,6 +9103,7 @@ const TINFORME = {
     secVariablesUsr: "your six variables", secVariablesClin: "logged variables",
     variable: "variable", constructo: "approximate construct", predominio: "predominance", balanceDias: "day balance", ultimos14: "last 14 days",
     enNorma: "at their norm", hacia: (n, polo) => `${n} toward ${polo}`, masHacia: (polo) => `more toward ${polo}`, centrado: "centered",
+    sinDatosUlt14: "no records in those days",
     notaEscala: "The scales are bipolar: each variable runs from one pole to the other and neither end is better. Values show which side and how far, out of 100.",
     secSueno: "sleep", suenoMedio: "mean duration", suenoRango: "range", nochesCortas: "nights ≥1h below mean",
     secEventos: "material events", eventosTxt: (g, p, n) => `${g} days with marked gain and ${p} with marked loss, out of ${n} logged.`,

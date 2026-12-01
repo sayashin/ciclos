@@ -425,7 +425,12 @@ function cargarUltimoRegistro() {
 
   // ── Horas ──
   ["sueno", "actividad", "descanso"].forEach((field) => {
-    state[field] = r[field] || 0;
+    // Un registro sin sueño anotado no se muestra como "0.0": eso le diría a
+    // la persona que durmió cero horas. Se muestra el valor con el que
+    // arranca un día nuevo, como cuando no hay nada contestado.
+    const crudo = r[field];
+    const num = crudo === null || crudo === undefined || crudo === "" ? NaN : Number(crudo);
+    state[field] = Number.isFinite(num) ? num : field === "sueno" ? 7.0 : 0;
     const ids = {
       sueno: "hoursValSueno",
       actividad: "hoursValActividad",
@@ -656,12 +661,20 @@ function guardarDia() {
     // donde la persona está mirando. Solo con historial suficiente (≥14 días
     // con sueño registrado) y solo si el déficit es claro (≥1h bajo la norma).
     try {
-      const suenoHoy = Number(entry.sueno) || 0;
+      // Un 0 de verdad es el déficit más grande que hay, así que cuenta; lo
+      // que no cuenta es el día sin contestar. Antes `Number(null) || 0`
+      // volvía las dos cosas un cero y el filtro `> 0` las tiraba juntas.
+      const horasDe = (v) => {
+        if (v === null || v === undefined || v === "") return null;
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 && n <= 24 ? n : null;
+      };
+      const suenoHoy = horasDe(entry.sueno);
       const previos = registros
         .filter((r) => r.tipo === "dia" && r.ts !== entry.ts)
-        .map((r) => Number(r.sueno) || 0)
-        .filter((h) => h > 0);
-      if (suenoHoy > 0 && previos.length >= 14) {
+        .map((r) => horasDe(r.sueno))
+        .filter((h) => h !== null);
+      if (suenoHoy !== null && previos.length >= 14) {
         const normaSueno = previos.reduce((a, b) => a + b, 0) / previos.length;
         const deficit = normaSueno - suenoHoy;
         if (deficit >= 1) {
@@ -1031,7 +1044,11 @@ const DEFAULTS_DIA = {
   pairs: Array(PAIRS.length)
     .fill(null)
     .map((_, i) => ({ nombre: PAIRS[i], a: 0, b: 0, slot: null })),
-  sueno: 0,
+  // Ausente no es cero. La base de M1 es (8 - horas de sueño), así que un
+  // 0 por omisión valía "no dormí nada" y el día salía con M1 = 73 en vez de
+  // 9. Queda null hasta que la persona conteste; un 0 escrito a mano sigue
+  // valiendo 0.
+  sueno: null,
   actividad: 0,
   descanso: 0,
   mEsforzado: 0,
@@ -1190,7 +1207,6 @@ function normalizarRegistro(r) {
     "fAtr",
     "fArm",
     "fAvr",
-    "sueno",
     "actividad",
     "descanso",
     "mEsforzado",
@@ -1204,6 +1220,19 @@ function normalizarRegistro(r) {
     if (typeof out[k] === "string") out[k] = parseFloat(out[k]) || 0;
     if (out[k] === null || out[k] === undefined) out[k] = 0;
   });
+
+  // El sueño aparte: la normalización general convertía la ausencia en 0
+  // antes de que el motor pudiera distinguirla, y así el arreglo de M1 no
+  // servía usando la aplicación de forma normal. Acá un número válido queda
+  // como número —el 0 incluido— y todo lo demás queda en null.
+  {
+    const v = out.sueno;
+    if (v === null || v === undefined || v === "") out.sueno = null;
+    else {
+      const n = typeof v === "string" ? parseFloat(v) : Number(v);
+      out.sueno = Number.isFinite(n) && n >= 0 && n <= 24 ? n : null;
+    }
+  }
 
   return out;
 }
