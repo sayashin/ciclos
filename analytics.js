@@ -861,6 +861,16 @@ function horas(v) {
   const n = Number(v);
   return Number.isFinite(n) ? clamp(n, 0, 24) : 0;
 }
+// Ausente no es cero, y en el sueño la diferencia es enorme: la base de M1 es
+// (8 - S), así que una pregunta sin contestar valía "dormí 0 horas" y el día
+// salía con M1 = 73 en vez de 9. Medido sobre un día idéntico cambiando solo
+// ese campo. Un 0 escrito a mano sigue valiendo 0; lo que cambia es el campo
+// que no existe o quedó vacío.
+function horasO(v, neutro) {
+  if (v === undefined || v === null || v === "") return neutro;
+  const n = Number(v);
+  return Number.isFinite(n) ? clamp(n, 0, 24) : neutro;
+}
 // Lo mismo para los campos declarados en porcentaje: `"abc" || 0` devuelve
 // "abc", que es verdadero, y de ahí en adelante todo es NaN.
 function pct(v) {
@@ -1229,7 +1239,7 @@ function calcularScores(registros) {
     {
       // Horas: un día tiene 24, y `"abc" || 0` devuelve "abc", que es
       // verdadero y envenena todo lo que sigue.
-      const S   = horas(r.sueno);
+      const S   = horasO(r.sueno, 8); // sin contestar: neutro, no aporta señal
       const A   = horas(r.actividad);
       const R   = horas(r.descanso);
       const v   = nivel(r.mEsforzado);  // 0-3
@@ -2028,15 +2038,33 @@ function pipelineDOW(serie, horizonte, fechas, fechasFut) {
 // 42 días es más honesta y en backtest rinde mejor.
 function pipelineEMA(serie, horizonte, fechas = null) {
   const alpha = 0.3;
+  // El suavizado pesa por DÍAS transcurridos, no por anotaciones. Antes cada
+  // registro movía la media lo mismo, así que dos registros separados por
+  // tres semanas pesaban igual que dos de días seguidos, y la "media
+  // reciente" de alguien que anota salteado se quedaba atrás del nivel real.
+  // Con un hueco de g días el peso es 1-(1-alpha)^g, que con g=1 da
+  // exactamente el alpha de siempre.
+  const diasE = fechas && fechas.length === serie.length
+    ? diasDesdeInicio(fechas, serie.length)
+    : null;
   let ema = serie[0];
-  for (let i = 1; i < serie.length; i++) ema = ema * (1 - alpha) + serie[i] * alpha;
+  for (let i = 1; i < serie.length; i++) {
+    const g = diasE ? Math.max(1, diasE[i] - diasE[i - 1]) : 1;
+    const w = 1 - Math.pow(1 - alpha, g);
+    ema = ema * (1 - w) + serie[i] * w;
+  }
   // "La media de los últimos 42 días" eran los últimos 42 REGISTROS. Para
   // alguien que anota tres veces por semana, eso son más de tres meses, y la
   // predicción tiraba hacia un nivel viejo. Se toman los días anotados dentro
   // de los últimos 42 días de calendario.
   const cal = serieCalendario(serie, fechas);
   const ult42 = cal.slice(-42).filter(Number.isFinite);
-  const mu42 = ult42.length >= 5
+  // Con menos de 5 días anotados en las últimas 6 semanas no hay nivel
+  // reciente que calcular y se usa el de largo plazo. Eso no es un error,
+  // pero el texto tiene que decir cuál se usó: antes decía "media 42d" en
+  // los dos casos.
+  const hayReciente = ult42.length >= 5;
+  const mu42 = hayReciente
     ? mean(ult42)
     : mean(serie.slice(-Math.min(42, serie.length)));
   const predicciones = [];
@@ -2048,7 +2076,9 @@ function pipelineEMA(serie, horizonte, fechas = null) {
     predicciones,
     confianza: 0.3,
     metodo: "media suavizada",
-    detalle: "EMA reciente → media 42d",
+    detalle: hayReciente
+      ? `EMA reciente → media de los ${ult42.length} días anotados en las últimas 6 semanas`
+      : `EMA reciente → media de tus últimos ${Math.min(42, serie.length)} registros (no hay suficientes días recientes)`,
     periodo: null,
   };
 }
@@ -2547,8 +2577,16 @@ function residuosDeGrupos(residuos, grupos) {
   const porCorte = residuos && residuos.porCorte;
   if (!porCorte || !grupos || !grupos.length) return null;
   const MIN = 15;
-  const out = grupos.map(() => []);
-  const completos = grupos.map(() => 0);
+  // Dos conjuntos separados. Los observados son los cortes que tenían TODOS
+  // los días del período; los estimados suponen que los días que faltan
+  // erraron como el promedio de los que están. Contarlos aparte no alcanzaba:
+  // la bandera decía "calibrado" porque había 15 cortes completos, y después
+  // los percentiles se calculaban sobre los 115, así que 100 cortes estimados
+  // dominaban la banda entera. Medido con el caso del auditor: 15 cortes
+  // observados de error 10 y 100 estimados de error 100 daban percentil 95 =
+  // 100 en vez de 10.
+  const obs = grupos.map(() => []);
+  const todos = grupos.map(() => []);
   for (const fila of porCorte) {
     grupos.forEach((grupo, g) => {
       const hs = grupo.hs || [];
@@ -2562,16 +2600,17 @@ function residuosDeGrupos(residuos, grupos) {
       // semanal es 70/7 = 10, no 70. Antes se dividía por los días futuros
       // y la banda salía siete veces más ancha de lo que corresponde.
       const medio = vals.reduce((a, b) => a + b, 0) / vals.length;
-      out[g].push((medio * hs.length) / total);
-      // Un corte al que le faltan días del período da un error estimado, no
-      // observado: supone que los días que no se anotaron erraron como el
-      // promedio de los que sí. Sirve como valor, no como prueba de que la
-      // banda cubre lo que dice, así que la calibración se cuenta aparte.
-      if (vals.length === hs.length) completos[g]++;
+      const err = (medio * hs.length) / total;
+      todos[g].push(err);
+      if (vals.length === hs.length) obs[g].push(err);
     });
   }
+  // Por grupo: si hay suficientes errores observados, la banda se calibra con
+  // esos y nada más. Si no, se usa la aproximación y se dice que no está
+  // calibrada, para que la interfaz la marque como orientativa.
+  const out = grupos.map((_, g) => (obs[g].length >= MIN ? obs[g] : todos[g]));
   if (!out.some((a) => a.length >= MIN)) return null;
-  out.calibrado = out.map((a, g) => a.length >= MIN && completos[g] >= MIN);
+  out.calibrado = out.map((_, g) => obs[g].length >= MIN);
   return out;
 }
 
@@ -2669,6 +2708,13 @@ function diasEnPeriodo(fecha, resolucion) {
   return 1;
 }
 
+// El criterio de "este período está completo" vivía duplicado en los dos
+// modos de agrupación y decidían distinto. Uno solo, acá.
+function periodoCompleto(fRef, resolucion, cuenta) {
+  const esperados = fRef ? diasEnPeriodo(fRef, resolucion) : 1;
+  return cuenta >= esperados;
+}
+
 function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred) {
   // Boolean([]) es true, así que una predicción vacía pasaba el if de abajo y
   // terminaba sumando undefined: el gráfico mostraba NaN. Con menos de 14
@@ -2755,25 +2801,31 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
       // Descartar períodos futuros que no llegaron a completarse. Solo se
       // recortan desde el final: un período intermedio siempre está completo.
       if (resolucion !== "day") {
+        // Se descartan los períodos incompletos del final: el horizonte corta
+        // a mitad de un mes y ese punto no representa el mes.
         while (etiqFut.length > 0) {
           const k = etiqFut[etiqFut.length - 1];
-          const fRef = diasPorPeriodo.get(k);
-          const esperados = fRef ? diasEnPeriodo(fRef, resolucion) : 1;
-          if (gruposFut.get(k).count >= esperados) break;
-          // Si ese período además tiene días ya anotados, esos registros
-          // existen y no se tiran: vuelve al histórico con el promedio de los
-          // días anotados nada más, y se descarta solo la parte predicha.
-          // Antes desaparecían las dos cosas: con 14 días de enero y una
-          // predicción de 2 días, la vista mensual quedaba en blanco.
-          if (mezclado && etiqFut.length === 1) {
-            const gReal = gruposDia.get(k);
-            if (gReal && gReal.count > 0) {
-              etiqReales.push(k);
-              valsReales.push(gReal.suma / gReal.count);
-            }
-          }
+          if (periodoCompleto(diasPorPeriodo.get(k), resolucion, gruposFut.get(k).count)) break;
+          // El período que mezcla días anotados con días predichos no se tira
+          // acá: lo resuelve el bloque de abajo, que lo manda al histórico.
+          if (mezclado && etiqFut[0] === k) break;
           etiqFut.pop();
           valsFut.pop();
+        }
+        // Un período con días ya anotados que quedó incompleto se muestra como
+        // histórico, con el promedio de los días anotados nada más. Los
+        // períodos completos que vengan DESPUÉS siguen su camino: antes, un
+        // enero incompleto se llevaba puesto un febrero de 28 predicciones
+        // válidas, y los dos modos de agrupación decidían distinto.
+        if (mezclado && etiqFut.length > 0 && etiqFut[0] === ultReal &&
+            !periodoCompleto(diasPorPeriodo.get(ultReal), resolucion, gruposFut.get(ultReal).count)) {
+          const gReal = gruposDia.get(ultReal);
+          if (gReal && gReal.count > 0) {
+            etiqReales.push(ultReal);
+            valsReales.push(gReal.suma / gReal.count);
+          }
+          etiqFut.shift();
+          valsFut.shift();
         }
       }
     }
@@ -2840,33 +2892,28 @@ function agrupar(fechas, valoresReales, resolucion, modo, fechasFut, valoresPred
       const k = labelPeriodo(f, resolucion);
       if (!refPeriodo.has(k)) refPeriodo.set(k, f);
     });
-    const completo = (k) => {
-      const fRef = refPeriodo.get(k);
-      const esperados = fRef ? diasEnPeriodo(fRef, resolucion) : 1;
-      return grupos.get(k).count >= esperados;
-    };
+    const completo = (k) =>
+      periodoCompleto(refPeriodo.get(k), resolucion, grupos.get(k).count);
     while (keysFinal.length > idxPred + 1) {
       if (completo(keysFinal[keysFinal.length - 1])) break;
       keysFinal.pop();
       valoresFinal.pop();
     }
-    // Mismo criterio que el otro modo de agrupación, que decidía distinto: un
-    // período incompleto que mezcla días anotados con días predichos se
-    // muestra como histórico, con el promedio de los anotados nada más. Con
-    // 14 días de enero y 2 predichos, este modo dibujaba un punto de
-    // "predicción" que en realidad eran 14 registros reales.
+    // Mismo criterio que el otro modo: un período incompleto que mezcla días
+    // anotados con días predichos se muestra como histórico, con el promedio
+    // de los anotados nada más. Y descartarlo —o reclasificarlo— no se lleva
+    // puestos los períodos que vienen después: antes, un enero incompleto
+    // borraba un febrero con 28 predicciones completas y válidas.
     const k0 = keysFinal[idxPred];
     if (k0 !== undefined && !completo(k0)) {
       const g = grupos.get(k0);
-      keysFinal = keysFinal.slice(0, idxPred + 1);
-      valoresFinal = valoresFinal.slice(0, idxPred + 1);
       if (g.countReal > 0) {
         valoresFinal[idxPred] = g.sumaReal / g.countReal;
         g.tienePred = false;
         corte = idxPred + 1;
       } else {
-        keysFinal.pop();
-        valoresFinal.pop();
+        keysFinal.splice(idxPred, 1);
+        valoresFinal.splice(idxPred, 1);
       }
     }
   }
@@ -4418,7 +4465,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "110"; // v110: el análisis PRO cuenta días, no anotaciones
+const PRO_CACHE_VERSION = "111"; // v111: no se afirma lo que no se midió
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5313,6 +5360,9 @@ const TPRO = {
     gruposElegidos: (k) => `El análisis probó de 2 a 6 grupos y se quedó con ${k}: es el reparto que mejor separa tus días.`,
     duraTipico: (media, max) => `dura ~${media} días (máx ${max})`,
     transTipicas: "transiciones típicas",
+    sinTransiciones: "todavía no hay suficientes días seguidos anotados para medirlas",
+    hoyEnRegimenSinManiana: (f) =>
+      `Hoy estás en la fase ${f}. Para decir algo de mañana hacen falta más días seguidos anotados.`,
     transLinea: (i, pSeguir, j, pPasa) => `F${i}: sigue ${pSeguir}% / pasa a F${j} ${pPasa}%`,
     diasSemanaLargo: ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"],
     faseDias: (dias) => `sobre todo ${dias.length === 1 ? dias[0] : dias.slice(0, -1).join(", ") + " y " + dias[dias.length - 1]}`,
@@ -5617,6 +5667,9 @@ const TPRO = {
     diasSemanaLargo: ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"],
     faseDias: (dias) => `mostly ${dias.length === 1 ? dias[0] : dias.slice(0, -1).join(", ") + " and " + dias[dias.length - 1]}`,
     maniananaPorDiaTxt: (hoy, man) => `Based on what happened on your ${man} that followed ${hoy} in this same phase, not on the whole-week average.`,
+    sinTransiciones: "not enough consecutive days logged yet to measure them",
+    hoyEnRegimenSinManiana: (f) =>
+      `Today you are in phase ${f}. Saying anything about tomorrow needs more consecutive days logged.`,
     hoyEnRegimen: (k, probs) => `Today you are in <strong>phase ${k}</strong> · tomorrow: ${probs}`,
     ultimos14dias: "last 14 days",
 
@@ -6487,11 +6540,23 @@ function calcularHMM(scores, n, fechas) {
   orden.forEach((k, i) => { remap[k] = i; });
   const pathR = path.map(k => remap[k]);
   const A_R = Array(K).fill(0).map(() => Array(K).fill(0));
+  // Cuántas transiciones entre días REALMENTE consecutivos hay detrás de cada
+  // fila. Acá estaba el agujero que quedó del arreglo anterior: el
+  // entrenamiento y el Viterbi ya respetaban los huecos, pero esta matriz se
+  // reconstruía contando registros seguidos. Medido con 100 registros hechos
+  // día por medio, alternando dos fases, informaba 0% y 100% con cero
+  // transiciones diarias observadas: afirmaba con certeza que mañana cambiás
+  // de fase sin haber visto nunca dos días seguidos.
+  const transObs = Array(K).fill(0);
   {
     const cuenta = Array(K).fill(0).map(() => Array(K).fill(0));
-    for (let t = 0; t < n - 1; t++) cuenta[pathR[t]][pathR[t + 1]]++;
+    for (let t = 0; t < n - 1; t++) {
+      if (!seguidos(t)) continue;
+      cuenta[pathR[t]][pathR[t + 1]]++;
+    }
     for (let i = 0; i < K; i++) {
       const tot = cuenta[i].reduce((a, b) => a + b, 0);
+      transObs[i] = tot;
       for (let j = 0; j < K; j++) A_R[i][j] = tot > 0 ? cuenta[i][j] / tot : 1 / K;
     }
   }
@@ -6588,7 +6653,12 @@ function calcularHMM(scores, n, fechas) {
   // no es verdad para ningún día. Se usa lo que efectivamente pasó en ESE par
   // de días; si hay pocos casos, se vuelve a la matriz general.
   const hoyR = pathR[n - 1];
-  let probManiana = A_R[hoyR];
+  // Sin un mínimo de transiciones diarias observadas desde la fase de hoy no
+  // hay nada que decir sobre mañana. Antes salía la fila de una matriz
+  // armada con pares que no eran días seguidos, o el 1/K de relleno
+  // disfrazado de probabilidad medida.
+  const MIN_TRANS_DIA = 8;
+  let probManiana = transObs[hoyR] >= MIN_TRANS_DIA ? A_R[hoyR] : null;
   let maniananaPorDia = false;
   if (fechas && fechas.length === n) {
     const dowHoy = fechas[n - 1].getDay();
@@ -6615,6 +6685,9 @@ function calcularHMM(scores, n, fechas) {
     K,
     regimenes,
     transiciones: A_R,
+    // Cuántas transiciones entre días seguidos sostienen cada fila, para que
+    // la interfaz no muestre porcentajes que no están medidos.
+    transObs,
     path: pathR,
     regimenHoy: hoyR,
     probManiana,
@@ -6934,7 +7007,7 @@ function corrSeDistingue(r, n) {
   return Math.abs(z) > se;
 }
 
-function calcularDiario(registros, scores) {
+function calcularDiario(registros, scores, fechas = null) {
   const n = registros.length;
   const conNota = [];
   for (let i = 0; i < n; i++) {
@@ -7163,6 +7236,18 @@ function calcularDiario(registros, scores) {
   if (nNotas >= DIARIO_MIN_PRECURSOR && scores) {
     const notaEn = {};
     for (const { i, txt } of conNota) notaEn[i] = txt;
+    // "La nota de uno o dos días antes" es la del día antes en el calendario.
+    // Los precursores numéricos ya se arreglaron; esto seguía mirando las dos
+    // ANOTACIONES anteriores, que con días sin escribir podían ser de la
+    // semana pasada. Mismo criterio que calcularPrecursores.
+    const diasD = fechas && fechas.length === n ? diasDesdeInicio(fechas, n) : null;
+    const porDiaD = new Map();
+    if (diasD) diasD.forEach((d, i) => { if (!porDiaD.has(d)) porDiaD.set(d, i); });
+    const notaDe = (i, k) => {
+      if (!diasD) return notaEn[i - k];
+      const j = porDiaD.get(diasD[i] - k);
+      return j === undefined ? undefined : notaEn[j];
+    };
     const globalW = {};
     for (const { txt } of conNota) {
       const vistos = new Set();
@@ -7198,7 +7283,7 @@ function calcularDiario(registros, scores) {
       let nAntes = 0;
       for (const b of dias) {
         for (const d of [1, 2]) {
-          const txt = notaEn[b - d];
+          const txt = notaDe(b, d);
           if (!txt) continue;
           nAntes++;
           const vistos = new Set();
@@ -7818,7 +7903,7 @@ function correrAnalisisPro() {
   const tensiones = calcularTensiones(scores, n);
 
   // Diario: se analiza local, con umbrales propios por cada hallazgo
-  const diario = calcularDiario(registros, scores);
+  const diario = calcularDiario(registros, scores, fechas);
 
   // Aviso si el registro viene con muy poca variación
   const bajaVariacion = detectarBajaVariacion(scores, n, coherencia);
@@ -8249,15 +8334,20 @@ function mostrarResultadosPro(r) {
     html += `<div class="pro-item"><span class="pro-lag-tag">${P.transTipicas}</span><span class="pro-lag-desc">`;
     const flechas = [];
     for (let i = 0; i < h.K; i++) {
+      // Una fila sin transiciones entre días seguidos no tiene porcentaje que
+      // mostrar: lo que había ahí era el 1/K de relleno.
+      if ((h.transObs || [])[i] !== undefined && h.transObs[i] < 8) continue;
       let mejorJ = -1, mejorP = 0;
       for (let j = 0; j < h.K; j++) {
         if (j !== i && h.transiciones[i][j] > mejorP) { mejorP = h.transiciones[i][j]; mejorJ = j; }
       }
       flechas.push(P.transLinea(i + 1, (h.transiciones[i][i] * 100).toFixed(0), mejorJ + 1, (mejorP * 100).toFixed(0)));
     }
-    html += flechas.join(" · ") + `</span></div>`;
+    html += (flechas.length ? flechas.join(" · ") : P.sinTransiciones) + `</span></div>`;
 
-    const probs = h.probManiana
+    const probs = !h.probManiana
+      ? null
+      : h.probManiana
       .map((p, j) => ({ j, p }))
       .sort((a, b) => b.p - a.p)
       .filter((x) => x.p >= 0.05)
@@ -8267,7 +8357,11 @@ function mostrarResultadosPro(r) {
         return `<strong>${pref}${x.j + 1}</strong> ${(x.p * 100).toFixed(0)}%${et ? ` <span style="opacity:0.7">(${et})</span>` : ""}`;
       })
       .join(" · ");
-    html += `<div class="pro-item">${P.hoyEnRegimen(h.regimenHoy + 1, probs)}</div>`;
+    html += `<div class="pro-item">${
+      probs
+        ? P.hoyEnRegimen(h.regimenHoy + 1, probs)
+        : P.hoyEnRegimenSinManiana(h.regimenHoy + 1)
+    }</div>`;
     if (h.maniananaPorDia && r.fechas && r.fechas.length) {
       const fUlt = new Date(r.fechas[r.fechas.length - 1] + "T12:00:00");
       const dHoy = fUlt.getDay(), dMan = (dHoy + 1) % 7;
@@ -8781,7 +8875,7 @@ function generarInforme(registrosTodos, modo, opts) {
   // vacías se lee como incompleto, uno que solo muestra lo que tiene se lee
   // como honesto.
   {
-    const dia = calcularDiario(regs, scores);
+    const dia = calcularDiario(regs, scores, fechas);
     if (dia && !dia.insuficiente) {
       const hayAlgo = dia.concordancia || dia.vocabEstados || dia.vocabTension ||
         dia.indicePalabras || dia.precursorasPorObjetivo || dia.precursoras;
