@@ -909,15 +909,21 @@ function horas(v) {
   const n = Number(v);
   return Number.isFinite(n) ? clamp(n, 0, 24) : 0;
 }
-// Ausente no es cero, y en el sueño la diferencia es enorme: la base de M1 es
-// (8 - S), así que una pregunta sin contestar valía "dormí 0 horas" y el día
-// salía con M1 = 73 en vez de 9. Medido sobre un día idéntico cambiando solo
-// ese campo. Un 0 escrito a mano sigue valiendo 0; lo que cambia es el campo
-// que no existe o quedó vacío.
-function horasO(v, neutro) {
-  if (v === undefined || v === null || v === "") return neutro;
-  const n = Number(v);
-  return Number.isFinite(n) ? clamp(n, 0, 24) : neutro;
+// ── Horas: la única función que decide si un valor es una cantidad de horas ──
+// Había cuatro validaciones de horas repartidas entre los dos archivos y cada
+// vez que arreglábamos una quedaba otra. Esta es la única; script.js también
+// la usa. Devuelve el número si es una cantidad de horas válida y null si no
+// hay dato. Estricta a propósito: "7abc" no es 7, "7,5" es 7.5 —coma decimal,
+// que en un CSV en español es lo normal— y ni false ni [] son horas.
+function horasValidas(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "boolean") return null;
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 && v <= 24 ? v : null;
+  if (typeof v !== "string") return null;
+  const txt = v.trim().replace(",", ".");
+  if (txt === "" || !/^\d{1,2}(\.\d+)?$/.test(txt)) return null;
+  const n = Number(txt);
+  return Number.isFinite(n) && n >= 0 && n <= 24 ? n : null;
 }
 // Lo mismo para los campos declarados en porcentaje: `"abc" || 0` devuelve
 // "abc", que es verdadero, y de ahí en adelante todo es NaN.
@@ -954,6 +960,31 @@ function dedupDias(regs) {
     vistos.set(firma, true);
     out.push(r);
   }
+  // Y un día del calendario tiene un valor, no dos. Dos registros DISTINTOS
+  // del mismo día son dos respuestas que la persona dio: no se tocan en el
+  // almacenamiento, pero para analizar vale la más reciente. Antes esa
+  // política vivía solo dentro de serieCalendario(), así que el informe
+  // contaba 8 días donde había 7 y promediaba el día repetido dos veces.
+  const ultimoPorDia = new Map();
+  out.forEach((r, i) => {
+    if (r.tipo !== "dia") return;
+    const fecha = String(r.ts).slice(0, 10);
+    const previo = ultimoPorDia.get(fecha);
+    if (previo === undefined || String(r.ts) >= String(out[previo].ts)) {
+      ultimoPorDia.set(fecha, i);
+    }
+  });
+  let colapsados = 0;
+  const unoPorDia = out.filter((r, i) => {
+    if (r.tipo !== "dia") return true;
+    const fecha = String(r.ts).slice(0, 10);
+    if (ultimoPorDia.get(fecha) === i) return true;
+    colapsados++;
+    return false;
+  });
+  out.length = 0;
+  out.push(...unoPorDia);
+  if (colapsados) out.diasColapsados = colapsados;
   if (repetidos) {
     out.diasRepetidos = repetidos;
     try {
@@ -1287,7 +1318,8 @@ function calcularScores(registros) {
     {
       // Horas: un día tiene 24, y `"abc" || 0` devuelve "abc", que es
       // verdadero y envenena todo lo que sigue.
-      const S   = horasO(r.sueno, 8); // sin contestar: neutro, no aporta señal
+      const hs  = horasValidas(r.sueno);
+      const S   = hs === null ? 8 : hs; // sin contestar: neutro, no aporta señal
       const A   = horas(r.actividad);
       const R   = horas(r.descanso);
       const v   = nivel(r.mEsforzado);  // 0-3
@@ -4477,7 +4509,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "112"; // v112: lo que la persona anota, lo que el motor calcula y lo que el informe dice, coherentes
+const PRO_CACHE_VERSION = "113"; // v113: leer y editar un registro no cambia lo que la persona dijo
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -7643,9 +7675,14 @@ function calcularPrecursores(scores, n, registros, fechas = null) {
   const K = Math.max(5, Math.round(n * 0.08));
 
   // Sueño: usar solo días con dato (>0); requiere cobertura mínima del 60%
-  const suenoVals = registros ? registros.map((r) => Number(r.sueno) || 0) : [];
-  const suenoOk = suenoVals.filter((s) => s > 0).length >= n * 0.6;
-  const suenoNorma = suenoOk ? mean(suenoVals.filter((s) => s > 0)) : 0;
+  // Una noche de cero horas es la observación más informativa que hay para
+  // esto, y el filtro `> 0` la tiraba junto con los días sin contestar. Con
+  // ocho extremos precedidos por dos noches de 0h, el programa no encontraba
+  // nada: descartaba justo los días que tenían la señal.
+  const suenoVals = registros ? registros.map((r) => horasValidas(r.sueno)) : [];
+  const suenoHay = suenoVals.filter((s) => s !== null);
+  const suenoOk = suenoHay.length >= n * 0.6;
+  const suenoNorma = suenoOk ? mean(suenoHay) : 0;
 
   const objetivos = [];
   const omitidos = [];
@@ -7708,7 +7745,7 @@ function calcularPrecursores(scores, n, registros, fechas = null) {
       for (const { i } of extremos) {
         for (const k of [1, 2]) {
           const j = antesDe(i, k);
-          if (j !== null && suenoVals[j] > 0) antesS.push(suenoVals[j]);
+          if (j !== null && suenoVals[j] !== null) antesS.push(suenoVals[j]);
         }
       }
       if (antesS.length >= 4) {
@@ -8872,14 +8909,7 @@ function generarInforme(registrosTodos, modo, opts) {
   // El filtro `> 0` la tiraba junto con los días sin contestar: con un
   // historial que alterna 8h y 0h, el informe decía "promedio 8h, rango 8–8"
   // cuando el promedio real es 4h.
-  const suenos = regs
-    .map((r) => {
-      const v = r.sueno;
-      if (v === null || v === undefined || v === "") return null;
-      const x = Number(v);
-      return Number.isFinite(x) && x >= 0 && x <= 24 ? x : null;
-    })
-    .filter((x) => x !== null);
+  const suenos = regs.map((r) => horasValidas(r.sueno)).filter((x) => x !== null);
   if (suenos.length >= 7) {
     sec(I.secSueno);
     const muS = mean(suenos);

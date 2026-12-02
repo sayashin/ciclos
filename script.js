@@ -81,7 +81,9 @@ const state = {
   pairs: Array(PAIRS.length)
     .fill(null)
     .map(() => ({ a: 0, b: 0, slot: null, slotA: null, slotB: null })),
-  sueno: 7.0,
+  // Null hasta que la persona toque el control: el formulario muestra
+  // HORAS_SUGERIDAS atenuado, pero no se registra una hora que no dijo.
+  sueno: null,
   actividad: 0.0,
   descanso: 0.0,
   mEsforzado: 0,
@@ -165,15 +167,36 @@ function updateTriple() {
   );
 }
 
-function changeHours(field, delta) {
-  state[field] = Math.max(0, Math.min(24, state[field] + delta));
+// horasValidas() vive en analytics.js, que carga antes que este archivo: es
+// la única validación de horas del programa y la usan los dos lados.
+
+// Lo que se MUESTRA cuando todavía no hay nada contestado. No es lo que se
+// guarda: si la persona no toca el control, no se registra ninguna hora.
+const HORAS_SUGERIDAS = { sueno: 7.0, actividad: 0, descanso: 0 };
+
+function pintarHoras(field) {
   const ids = {
     sueno: "hoursValSueno",
     actividad: "hoursValActividad",
     descanso: "hoursValDescanso",
   };
+  const el = document.getElementById(ids[field]);
+  if (!el) return;
   const v = state[field];
-  document.getElementById(ids[field]).textContent = v % 1 === 0 ? v + ".0" : v.toFixed(1);
+  const mostrar = v === null || v === undefined ? HORAS_SUGERIDAS[field] : v;
+  el.textContent = mostrar % 1 === 0 ? mostrar + ".0" : mostrar.toFixed(1);
+  // Atenuado mientras sea una sugerencia y no una respuesta.
+  el.style.opacity = v === null || v === undefined ? "0.45" : "";
+}
+
+function changeHours(field, delta) {
+  // Primer toque sobre un campo sin contestar: arranca desde lo sugerido y
+  // recién ahí pasa a ser un dato de la persona.
+  const base = state[field] === null || state[field] === undefined
+    ? HORAS_SUGERIDAS[field]
+    : state[field];
+  state[field] = Math.max(0, Math.min(24, base + delta));
+  pintarHoras(field);
 }
 
 // ─── Escalas 0-3 (solo botones 1,2,3 — sin el 0) ──────────────────────────
@@ -425,20 +448,14 @@ function cargarUltimoRegistro() {
 
   // ── Horas ──
   ["sueno", "actividad", "descanso"].forEach((field) => {
-    // Un registro sin sueño anotado no se muestra como "0.0": eso le diría a
-    // la persona que durmió cero horas. Se muestra el valor con el que
-    // arranca un día nuevo, como cuando no hay nada contestado.
-    const crudo = r[field];
-    const num = crudo === null || crudo === undefined || crudo === "" ? NaN : Number(crudo);
-    state[field] = Number.isFinite(num) ? num : field === "sueno" ? 7.0 : 0;
-    const ids = {
-      sueno: "hoursValSueno",
-      actividad: "hoursValActividad",
-      descanso: "hoursValDescanso",
-    };
-    const v = state[field];
-    document.getElementById(ids[field]).textContent =
-      v % 1 === 0 ? v + ".0" : v.toFixed(1);
+    // Un registro sin sueño anotado queda sin sueño anotado. Antes se le
+    // ponía 7.0 en el estado del formulario, y guardar sin tocar nada —entrar
+    // a corregir una palabra del diario, por ejemplo— dejaba registradas 7
+    // horas que la persona nunca declaró. En pantalla se ve la sugerencia
+    // atenuada; en los datos no hay nada hasta que la toque.
+    state[field] = horasValidas(r[field]);
+    if (state[field] === null && field !== "sueno") state[field] = 0;
+    pintarHoras(field);
   });
 
   // ── Escalas Conciencia ──
@@ -1109,6 +1126,29 @@ function normalizarRegistro(r) {
     else if (typeof out[k] === "string") {
       out[k] = out[k] === "true" ? 1 : parseFloat(out[k]) || 0;
     }
+  });
+
+  // ── Nombres viejos de los acontecimientos materiales → nombres actuales ──
+  //
+  // El motor ya sabía leer los dos nombres, pero el formulario de edición
+  // carga solo los actuales. Entonces abrir un registro viejo y guardarlo sin
+  // tocar nada borraba el acontecimiento: un mNuevo:3 salía como mCreacion:0
+  // y el M2 de ese día pasaba de +9.375 a 0.
+  //
+  // Se mira el registro CRUDO, no `out`, porque los defaults ya pusieron un 0
+  // en el campo nuevo y ese 0 no es una respuesta de la persona. Y si el
+  // campo nuevo viene con un valor propio —el 0 incluido— se respeta: puede
+  // ser una corrección que hizo a propósito.
+  [
+    ["mCreacion", "mNuevo"],
+    ["mCierre", "mTerminado"],
+  ].forEach(([nuevo, viejo]) => {
+    const puestoANueva = r[nuevo] !== undefined && r[nuevo] !== null && r[nuevo] !== "";
+    if (puestoANueva) return;
+    const v = out[viejo];
+    if (v === undefined || v === null || v === "") return;
+    const n = typeof v === "boolean" ? (v ? 1 : 0) : Number(v);
+    if (Number.isFinite(n) && n > 0) out[nuevo] = Math.min(3, Math.max(0, Math.round(n)));
   });
 
   // ── Normalizar pairs ──────────────────────────────────────────────────
