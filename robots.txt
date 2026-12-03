@@ -1,0 +1,5 @@
+# Sabiduría Globalizada — sabiduriaglobalizada.com
+User-agent: *
+Allow: /
+
+Sitemap: https://sabiduriaglobalizada.com/sitemap.xml

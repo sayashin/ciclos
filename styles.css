@@ -255,6 +255,28 @@ input::-webkit-inner-spin-button {
   -webkit-appearance: none;
 }
 
+/* Aclaración de que los porcentajes se reparten sobre 100. Varias personas
+   no se daban cuenta y ponían dos números cualquiera. */
+.pista-100 {
+  font-size: 0.5rem;
+  color: var(--dim);
+  opacity: 0.5;
+  letter-spacing: 0.01em;
+  /* .group separa a sus hijos con 1rem de gap, así que con un margen positivo
+     esto caía a un renglón del recuadro y se leía como una línea aparte en
+     vez de la nota del campo. Se cancela el gap y queda pegado abajo. */
+  margin-top: calc(-1rem + 0.2rem);
+}
+
+/* "sin registrar", al lado del número sugerido de horas. */
+.hours-sin {
+  font-size: 0.48rem;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+  margin-left: 0.35rem;
+  text-transform: lowercase;
+}
+
 .normalized {
   font-size: 0.6rem;
   color: var(--dim);

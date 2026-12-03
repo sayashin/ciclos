@@ -174,19 +174,36 @@ function updateTriple() {
 // guarda: si la persona no toca el control, no se registra ninguna hora.
 const HORAS_SUGERIDAS = { sueno: 7.0, actividad: 0, descanso: 0 };
 
+const IDS_HORAS = {
+  sueno: "hoursValSueno",
+  actividad: "hoursValActividad",
+  descanso: "hoursValDescanso",
+};
+
 function pintarHoras(field) {
-  const ids = {
-    sueno: "hoursValSueno",
-    actividad: "hoursValActividad",
-    descanso: "hoursValDescanso",
-  };
-  const el = document.getElementById(ids[field]);
+  const el = document.getElementById(IDS_HORAS[field]);
   if (!el) return;
   const v = state[field];
-  const mostrar = v === null || v === undefined ? HORAS_SUGERIDAS[field] : v;
-  el.textContent = mostrar % 1 === 0 ? mostrar + ".0" : mostrar.toFixed(1);
-  // Atenuado mientras sea una sugerencia y no una respuesta.
-  el.style.opacity = v === null || v === undefined ? "0.45" : "";
+  const sinDato = v === null || v === undefined;
+  const mostrar = sinDato ? HORAS_SUGERIDAS[field] : v;
+  const txt = mostrar % 1 === 0 ? mostrar + ".0" : mostrar.toFixed(1);
+  // Atenuado y dicho con palabras mientras sea una sugerencia y no una
+  // respuesta: el número solo, aunque esté atenuado, se lee como un dato.
+  el.innerHTML = sinDato
+    ? `${txt}<span class="hours-sin">${T[idioma].sinRegistrar}</span>`
+    : txt;
+  el.style.opacity = sinDato ? "0.45" : "";
+  el.title = sinDato ? "" : T[idioma].tocarParaBorrar;
+  el.style.cursor = sinDato || field !== "sueno" ? "" : "pointer";
+}
+
+// Volver al estado "sin contestar". Una vez que la persona tocaba los
+// botones no había forma de deshacerlo: quedaba un número registrado para
+// siempre. Toca el número y vuelve a no haber dato.
+function limpiarHoras(field) {
+  if (field !== "sueno") return; // en actividad y descanso el 0 es la neutra
+  state[field] = null;
+  pintarHoras(field);
 }
 
 function changeHours(field, delta) {
@@ -197,6 +214,18 @@ function changeHours(field, delta) {
     : state[field];
   state[field] = Math.max(0, Math.min(24, base + delta));
   pintarHoras(field);
+}
+
+// Al abrir la aplicación, los tres números vienen escritos en el HTML y sin
+// pasar por pintarHoras: el formulario mostraba "7.0" en negro con el dato
+// interno en null, o sea una respuesta que nadie dio. Se pinta al arrancar.
+function pintarTodasLasHoras() {
+  for (const f of ["sueno", "actividad", "descanso"]) pintarHoras(f);
+  const el = document.getElementById(IDS_HORAS.sueno);
+  if (el && !el.dataset.limpiable) {
+    el.dataset.limpiable = "1";
+    el.addEventListener("click", () => limpiarHoras("sueno"));
+  }
 }
 
 // ─── Escalas 0-3 (solo botones 1,2,3 — sin el 0) ──────────────────────────
@@ -388,6 +417,9 @@ window.reRenderDinamico = function (lang) {
     { weekday: "long", day: "numeric", month: "long", year: "numeric" },
   );
   renderTodo();
+  // "sin registrar" también es un texto, y se quedaba en español al pasar a
+  // inglés: esta función volvía a generar las escalas pero no las horas.
+  pintarTodasLasHoras();
   // Re-escribir la bienvenida si está abierta en este momento
   const bienv = document.getElementById("modal-bienvenida");
   if (bienv && bienv.style.display === "block") aplicarTextosBienvenida();
@@ -637,9 +669,15 @@ function guardarDia() {
     }
     // Duplicado: ¿ya existe un registro "día" para esta fecha?
     const fechaEntry = String(entry.ts).slice(0, 10);
-    const idxDup = registros.findIndex(
-      (r) => r.tipo === "dia" && String(r.ts).slice(0, 10) === fechaEntry,
-    );
+    // El MÁS RECIENTE de ese día, no el primero. Con dos registros guardados
+    // —08:00 y 22:00— se reemplazaba el de las 08:00 y se le dejaba su hora,
+    // así que la respuesta nueva quedaba guardada pero el motor seguía usando
+    // la de las 22:00. Mismo criterio que el análisis: manda el último.
+    let idxDup = -1;
+    registros.forEach((r, i) => {
+      if (r.tipo !== "dia" || String(r.ts).slice(0, 10) !== fechaEntry) return;
+      if (idxDup < 0 || String(r.ts) >= String(registros[idxDup].ts)) idxDup = i;
+    });
     if (idxDup >= 0) {
       const horaDup = String(registros[idxDup].ts).slice(11, 16);
       const reemplazar = confirm(T[idioma].confirmDuplicado(horaDup));
@@ -681,15 +719,10 @@ function guardarDia() {
       // Un 0 de verdad es el déficit más grande que hay, así que cuenta; lo
       // que no cuenta es el día sin contestar. Antes `Number(null) || 0`
       // volvía las dos cosas un cero y el filtro `> 0` las tiraba juntas.
-      const horasDe = (v) => {
-        if (v === null || v === undefined || v === "") return null;
-        const n = Number(v);
-        return Number.isFinite(n) && n >= 0 && n <= 24 ? n : null;
-      };
-      const suenoHoy = horasDe(entry.sueno);
+      const suenoHoy = horasValidas(entry.sueno);
       const previos = registros
         .filter((r) => r.tipo === "dia" && r.ts !== entry.ts)
-        .map((r) => horasDe(r.sueno))
+        .map((r) => horasValidas(r.sueno))
         .filter((h) => h !== null);
       if (suenoHoy !== null && previos.length >= 14) {
         const normaSueno = previos.reduce((a, b) => a + b, 0) / previos.length;
@@ -1247,8 +1280,6 @@ function normalizarRegistro(r) {
     "fAtr",
     "fArm",
     "fAvr",
-    "actividad",
-    "descanso",
     "mEsforzado",
     "mInercia",
     "mRelajado",
@@ -1261,18 +1292,21 @@ function normalizarRegistro(r) {
     if (out[k] === null || out[k] === undefined) out[k] = 0;
   });
 
-  // El sueño aparte: la normalización general convertía la ausencia en 0
-  // antes de que el motor pudiera distinguirla, y así el arreglo de M1 no
-  // servía usando la aplicación de forma normal. Acá un número válido queda
-  // como número —el 0 incluido— y todo lo demás queda en null.
-  {
-    const v = out.sueno;
-    if (v === null || v === undefined || v === "") out.sueno = null;
-    else {
-      const n = typeof v === "string" ? parseFloat(v) : Number(v);
-      out.sueno = Number.isFinite(n) && n >= 0 && n <= 24 ? n : null;
-    }
-  }
+  // El sueño aparte de la normalización numérica general, que convertía la
+  // ausencia en 0 antes de que el motor pudiera distinguirla. Pasa por
+  // horasValidas(), que es la única validación de horas del programa: acá
+  // había una copia propia, más laxa, y por eso "7abc" entraba como 7, "7,5"
+  // como 7 y false como 0 —una noche de cero horas inventada, que llevaba M1
+  // de +8.33 a +75. El test no lo veía porque probaba horasValidas() directo
+  // en vez de este camino.
+  out.sueno = horasValidas(out.sueno);
+  // Actividad y descanso también, y por el mismo motivo. Estaban en la
+  // normalización numérica general, que hace parseFloat: "7,5" entraba como
+  // 7 —media hora de actividad perdida antes de llegar al motor—, y false,
+  // [] o 25 pasaban tal cual. Acá un campo sin contestar vale 0, que es la
+  // neutra de estos dos, pero un valor inválido no se cuela como número.
+  out.actividad = horasValidas(out.actividad) ?? 0;
+  out.descanso = horasValidas(out.descanso) ?? 0;
 
   return out;
 }
@@ -1349,14 +1383,19 @@ function importarDatos(event) {
       // Normalizar — completa campos faltantes y convierte tipos antiguos
       nuevos = nuevos.map((r) => normalizarRegistro(r));
 
-      // El archivo puede traer duplicados adentro suyo: antes solo se
-      // comparaba contra lo ya guardado, así que dos filas con el mismo
-      // timestamp entraban las dos.
+      // El archivo puede traer duplicados adentro suyo. Pero un timestamp no
+      // es un identificador: dos registros distintos pueden compartirlo —uno
+      // diario y uno espontáneo de la misma hora, por ejemplo— y acá se
+      // descartaba uno de los dos. Exportar, borrar el navegador y restaurar
+      // devolvía 1 registro de los 2 guardados, con su nota adentro. Se
+      // descarta solo lo que es realmente idéntico, comparando el registro
+      // entero y no la hora.
       const vistos = new Set();
       let dupTs = 0;
       nuevos = nuevos.filter((r) => {
-        if (vistos.has(r.ts)) { dupTs++; return false; }
-        vistos.add(r.ts);
+        const firma = JSON.stringify(r, Object.keys(r).sort());
+        if (vistos.has(firma)) { dupTs++; return false; }
+        vistos.add(firma);
         return true;
       });
       // Dos registros diarios de la misma fecha con horas distintas no son un
@@ -1398,8 +1437,14 @@ function importarDatos(event) {
           msg.style.color = "var(--m1)";
           setTimeout(() => { msg.textContent = ""; }, 4000);
         } else {
-          const tsExistentes = new Set(existentes.map((r) => r.ts));
-          const sinDuplicar = nuevos.filter((r) => r.ts && !tsExistentes.has(r.ts));
+          // Igual que arriba: el timestamp no identifica un registro. Acá se
+          // descartaba todo lo que compartiera hora con algo ya guardado, así
+          // que fusionar un respaldo podía dejar afuera registros legítimos.
+          // Se compara el registro entero, normalizando los que ya están para
+          // que las dos firmas se armen igual.
+          const firmaDe = (r) => JSON.stringify(r, Object.keys(r).sort());
+          const yaEstan = new Set(existentes.map((r) => firmaDe(normalizarRegistro(r))));
+          const sinDuplicar = nuevos.filter((r) => r.ts && !yaEstan.has(firmaDe(r)));
           total = [...existentes, ...sinDuplicar].sort((a, b) => new Date(a.ts) - new Date(b.ts));
           if (!guardarRegistros(total)) return;
           const msg = document.getElementById("savedMsg");
@@ -1530,8 +1575,7 @@ function cerrarInforme() {
 function generarInformeDesdeModal() {
   const modo = document.querySelector('input[name="infModo"]:checked')?.value || "usuario";
   const dias = Number(document.querySelector('input[name="infDias"]:checked')?.value || 90);
-  const incluirDiario = !!document.getElementById("infDiario")?.checked;
-  descargarInforme(modo, dias, incluirDiario);
+  descargarInforme(modo, dias);
   cerrarInforme();
 }
 
@@ -1539,6 +1583,11 @@ function generarInformeDesdeModal() {
 // Va último a propósito: renderTodo() termina leyendo los registros
 // guardados, y eso necesita DEFAULTS_DIA y DEFAULTS_ESP, que se declaran más
 // arriba con const. Llamarla antes de ese punto rompe con TDZ.
+try {
+  pintarTodasLasHoras();
+} catch (e) {
+  if (window.__ciclosDiag) window.__ciclosDiag("pintarTodasLasHoras(): " + ((e && e.message) || e));
+}
 try {
   renderTodo();
 } catch (e) {

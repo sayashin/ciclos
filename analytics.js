@@ -107,6 +107,15 @@ const T = {
     sectionSubC: "C · pensamiento",
     grafC1: "gráfico 1 — sujeto ↔ objeto",
     preguntaC1: "¿en qué se ocupó tu pensamiento hoy?",
+    pista100: "ingresá un valor sobre el 100%",
+    nombreArchivo: "Nombre del archivo:",
+    sinDatosExportar: "No hay datos para exportar.",
+    // Los botones dicen para qué sirven, no en qué formato sale el archivo:
+    // "CSV" y "JSON" no significan nada para quien no programa.
+    btnRespaldo: "⬆ guardar una copia",
+    btnExportarCSV2: "⬆ exportar para planilla",
+    sinRegistrar: " sin registrar",
+    tocarParaBorrar: "tocá el número para dejarlo sin registrar",
     labelVosMismo: "en ti mismo",
     labelMundoOtro: "en el mundo / otro / proyecto",
     grafC2: "gráfico 2 — tono mental",
@@ -149,7 +158,7 @@ const T = {
     btnRegistrarDia: "registrar el día",
     btnMomentoAhora: "+ registrar un momento ahora",
     btnMostrarGraficos: "📊 mostrar gráficos",
-    btnImportarCSV: "⬇ importar base de datos",
+    btnImportarCSV: "⬇ recuperar una copia",
     // ── Modal espontáneo ──────────────────────────────────────────────────
     headerEspontaneo: "momento espontáneo",
     labelNota: "nota libre",
@@ -298,7 +307,6 @@ const T = {
     informe30: "últimos 30 días",
     informe90: "últimos 90 días",
     informeTodo: "todo el historial",
-    informeDiario: "incluir el diario",
     informeNota: "Se descarga como archivo HTML: abrilo en cualquier navegador e imprimilo a PDF desde ahí. No sale de tu dispositivo hasta que vos lo compartas.",
     informeGenerar: "generar",
     diarioTitulo: "📖 diario",
@@ -389,6 +397,13 @@ const T = {
     sectionSubC: "C · thought",
     grafC1: "chart 1 — subject ↔ object",
     preguntaC1: "What did your thoughts focus on today?",
+    pista100: "enter a value out of 100%",
+    nombreArchivo: "File name:",
+    sinDatosExportar: "There is no data to export.",
+    btnRespaldo: "⬆ save a copy",
+    btnExportarCSV2: "⬆ export for spreadsheet",
+    sinRegistrar: " not logged",
+    tocarParaBorrar: "tap the number to leave it unlogged",
     labelVosMismo: "in yourself",
     labelMundoOtro: "in the world / other / project",
     grafC2: "chart 2 — mental tone",
@@ -431,7 +446,7 @@ const T = {
     btnRegistrarDia: "log the day",
     btnMomentoAhora: "+ log a moment now",
     btnMostrarGraficos: "📊 show charts",
-    btnImportarCSV: "⬇ import database",
+    btnImportarCSV: "⬇ restore a copy",
     // ── Spontaneous modal ─────────────────────────────────────────────────
     headerEspontaneo: "spontaneous moment",
     labelNota: "free note",
@@ -584,7 +599,6 @@ const T = {
     informe30: "last 30 days",
     informe90: "last 90 days",
     informeTodo: "full history",
-    informeDiario: "include the journal",
     informeNota: "Downloads as an HTML file: open it in any browser and print to PDF from there. It never leaves your device until you share it.",
     informeGenerar: "generate",
     diarioTitulo: "📖 journal",
@@ -629,7 +643,7 @@ function aplicarTraduccionesHTML() {
     if (val !== undefined && typeof val === "string") {
       if (key === "grafPairs") {
         el.innerHTML = val + "<br><span style=\"font-weight:normal;opacity:0.7;font-size:0.52rem\">" +
-          (idioma === "es" ? "marcá los 3 sentimientos más predominantes del día, de 0 a 3 en intensidad" : "mark the 3 most predominant feelings of the day, 0 to 3 in intensity") +
+          (idioma === "es" ? "marcá los 3 sentimientos más predominantes del día, de 1 a 3 en intensidad" : "mark the 3 most predominant feelings of the day, 1 to 3 in intensity") +
           "</span>";
       } else {
         el.textContent = val;
@@ -905,9 +919,13 @@ function valorPregunta(r, q) {
   return q.viejo ? q.viejo(r) || 0 : 0;
 }
 
+// Actividad y descanso: a diferencia del sueño, acá un campo sin contestar
+// vale 0 porque "no hice nada" es una respuesta posible y es la neutra del
+// término. Lo que no puede pasar es que un valor inválido se cuele como
+// número, así que el reconocimiento de horas es el mismo de horasValidas().
 function horas(v) {
-  const n = Number(v);
-  return Number.isFinite(n) ? clamp(n, 0, 24) : 0;
+  const h = horasValidas(v);
+  return h === null ? 0 : h;
 }
 // ── Horas: la única función que decide si un valor es una cantidad de horas ──
 // Había cuatro validaciones de horas repartidas entre los dos archivos y cada
@@ -942,65 +960,65 @@ function to100(x03) {
 // reversible y no toca los datos de nadie. El motor cuenta un día por
 // observación, así que un día repetido pesa doble en todo lo que sigue.
 function dedupDias(regs) {
-  const vistos = new Map();
-  const out = [];
-  let repetidos = 0;
+  // Un día del calendario tiene un valor, no dos. Dos registros distintos del
+  // mismo día son dos respuestas que la persona dio: en el almacenamiento no
+  // se toca ninguna (la copia de seguridad las exporta todas, ver
+  // obtenerRegistrosCompletos), pero para analizar vale la MÁS RECIENTE.
+  //
+  // Antes esto eran dos pasos: primero descartar los idénticos, después elegir
+  // el más reciente de los que quedaban. Y el orden daba un resultado
+  // equivocado. Con A a las 08:00 (8h), B a las 12:00 (4h) y C a las 22:00
+  // idéntico a A: el primer paso tiraba C por repetido, y el segundo elegía B
+  // por ser el más reciente de los dos sobrevivientes. Pero la última
+  // respuesta de la persona era C. Un solo paso resuelve los dos casos: si son
+  // idénticos da igual cuál quede, y si son distintos queda el último.
+  const ultimo = new Map();
+  const otros = [];
+  let colapsados = 0;
   for (const r of regs) {
     if (r.tipo !== "dia") {
-      out.push(r);
+      otros.push(r);
       continue;
     }
     const fecha = String(r.ts).slice(0, 10);
-    const { ts, ...sinTs } = r;
-    const firma = fecha + "|" + JSON.stringify(sinTs);
-    if (vistos.has(firma)) {
-      repetidos++;
+    const previo = ultimo.get(fecha);
+    if (previo === undefined) {
+      ultimo.set(fecha, r);
       continue;
     }
-    vistos.set(firma, true);
-    out.push(r);
-  }
-  // Y un día del calendario tiene un valor, no dos. Dos registros DISTINTOS
-  // del mismo día son dos respuestas que la persona dio: no se tocan en el
-  // almacenamiento, pero para analizar vale la más reciente. Antes esa
-  // política vivía solo dentro de serieCalendario(), así que el informe
-  // contaba 8 días donde había 7 y promediaba el día repetido dos veces.
-  const ultimoPorDia = new Map();
-  out.forEach((r, i) => {
-    if (r.tipo !== "dia") return;
-    const fecha = String(r.ts).slice(0, 10);
-    const previo = ultimoPorDia.get(fecha);
-    if (previo === undefined || String(r.ts) >= String(out[previo].ts)) {
-      ultimoPorDia.set(fecha, i);
-    }
-  });
-  let colapsados = 0;
-  const unoPorDia = out.filter((r, i) => {
-    if (r.tipo !== "dia") return true;
-    const fecha = String(r.ts).slice(0, 10);
-    if (ultimoPorDia.get(fecha) === i) return true;
     colapsados++;
-    return false;
-  });
-  out.length = 0;
-  out.push(...unoPorDia);
-  if (colapsados) out.diasColapsados = colapsados;
-  if (repetidos) {
-    out.diasRepetidos = repetidos;
+    if (String(r.ts) >= String(previo.ts)) ultimo.set(fecha, r);
+  }
+  const out = [...ultimo.values(), ...otros].sort(
+    (a, b) => new Date(a.ts) - new Date(b.ts),
+  );
+  if (colapsados) {
+    out.diasColapsados = colapsados;
     try {
-      console.debug(`[ciclos] ${repetidos} día(s) repetido(s) ignorado(s) al leer`);
+      console.debug(`[ciclos] ${colapsados} registro(s) del mismo día: se analiza el más reciente`);
     } catch {}
   }
   return out;
 }
 
+// Para ANALIZAR: normalizados y con un registro por día.
 function obtenerRegistros() {
+  return dedupDias(obtenerRegistrosCompletos());
+}
+
+// Para RESPALDAR: todos los registros que la persona guardó, sin depurar.
+// Una copia de seguridad no puede perder un dato porque el motor estadístico
+// decidió no usarlo. Antes exportarCSV() leía la versión depurada: con dos
+// registros del mismo día, el archivo salía con uno solo, y si la persona
+// cambiaba de computadora y restauraba desde ahí, el otro se perdía para
+// siempre —su nota del diario incluida.
+function obtenerRegistrosCompletos() {
   const raw = JSON.parse(localStorage.getItem("ciclos") || "[]");
   // Normalizar en lectura para compatibilidad con registros anteriores
   // normalizarRegistro está definida en script.js y es global
-  const norm =
-    typeof normalizarRegistro === "function" ? raw.map((r) => normalizarRegistro(r)) : raw;
-  return dedupDias(norm);
+  return typeof normalizarRegistro === "function"
+    ? raw.map((r) => normalizarRegistro(r))
+    : raw;
 }
 
 function obtenerRegistrosDiariosFiltrados() {
@@ -3308,11 +3326,25 @@ function pushPrediccionAtenuada(datasets, indice, relleno, ancla, valoresPred, b
   // El factor es directamente la predictibilidad medida: una variable que
   // predice 20% se dibuja a ~20% de brillo. Sin piso alto — si no dice nada,
   // que no lo diga con firmeza.
-  const factorPred = idxVar ? clamp(idxVar.indice * 1.1, 0.15, 1) : 1;
+  // El piso era 0.15 y el de abajo 0.12: una variable poco predecible salía
+  // dibujada a 12% de opacidad, o sea casi invisible, y con banda ancha peor
+  // todavía. Medido sobre 232 días: C2 quedaba en 0.21 y F2 en 0.28. La idea
+  // de atenuar según lo que se sabe está bien, pero una línea que no se ve no
+  // comunica incertidumbre, comunica nada. El piso sube a lo mínimo legible y
+  // el orden entre variables se mantiene.
+  const factorPred = idxVar ? clamp(idxVar.indice * 1.1, 0, 1) : 1;
+  // Antes esto iba de 0.12 a 1, y una variable poco predecible salía dibujada
+  // a 12% de opacidad: casi invisible, y con banda ancha peor. Medido sobre
+  // 232 días, C2 quedaba en 0.21 y F2 en 0.28. Atenuar según lo que se sabe
+  // está bien, pero una línea que no se ve no comunica incertidumbre:
+  // no comunica nada. Ahora el mismo rango se mapea a 0.45–1, así que la
+  // menos confiable sigue siendo la más tenue pero se ve.
+  const OPAC_MIN = 0.45;
   const opacidadPunto = anchoBanda.map((a) => {
-    const certezaBanda = clamp(1 - a / 80, 0.15, 1);
-    const certeza = clamp(certezaBanda * factorPred, 0.12, 1);
-    return Math.round(certeza * 255).toString(16).padStart(2, "0");
+    const certezaBanda = clamp(1 - a / 80, 0, 1);
+    const certeza = clamp(certezaBanda * factorPred, 0, 1);
+    const op = OPAC_MIN + (1 - OPAC_MIN) * certeza;
+    return Math.round(op * 255).toString(16).padStart(2, "0");
   });
 
   const nTramos = Math.min(6, Math.max(1, valoresPred.length));
@@ -3341,8 +3373,10 @@ function pushPrediccionAtenuada(datasets, indice, relleno, ancla, valoresPred, b
         data: datos,
         borderColor: color + opac,
         backgroundColor: "transparent",
-        borderWidth: 2,
-        borderDash: [6, 4],
+        // Un poco más gruesa y con más tinta que hueco: a 0.45 de opacidad,
+        // [6,4] sobre fondo claro se perdía igual.
+        borderWidth: 2.5,
+        borderDash: [7, 3],
         pointRadius: 0,
         tension: 0.3,
         spanGaps: false,
@@ -4509,7 +4543,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "113"; // v113: leer y editar un registro no cambia lo que la persona dijo
+const PRO_CACHE_VERSION = "118"; // v118: los botones dicen para qué sirven
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5284,7 +5318,6 @@ const TPRO = {
     secPredictibilidad: "predictibilidad: reloj vs clima",
     secHmm: "fases de tu vida (secuencias)",
     secVocabulario: "vocabulario de tus días",
-    secDiario: "tu diario",
     introDiario: "Lo que escribís, leído junto a lo que marcás. Todo se calcula en este dispositivo: las notas no salen de acá.",
     diarioCobertura: (nn, n, pct) => `${nn} notas en ${n} días (${pct}%), de ${nn === 1 ? "una" : "unas"} ${"{L}"} caracteres típicos.`,
     diarioLargo: (nn, n, pct, largo) => `${nn} notas en ${n} días (${pct}%). Largo típico: ${largo} caracteres.`,
@@ -5597,7 +5630,6 @@ const TPRO = {
     secPredictibilidad: "predictability: clock vs weather",
     secHmm: "phases of your life (sequences)",
     secVocabulario: "vocabulary of your days",
-    secDiario: "your journal",
     introDiario: "What you write, read alongside what you log. Everything is computed on this device: the notes never leave it.",
     diarioLargo: (nn, n, pct, largo) => `${nn} notes across ${n} days (${pct}%). Typical length: ${largo} characters.`,
     diarioSesgoParejo: "You write equally on intense and quiet days: the journal doesn't only come out when something happens.",
@@ -8825,7 +8857,6 @@ function haciaPoloTxt(v, dif, lang) {
 
 function generarInforme(registrosTodos, modo, opts) {
   const dias = opts?.dias || 0;           // 0 = todo el historial
-  const incluirDiario = !!opts?.incluirDiario;
   const lang = idioma === "en" ? "en" : "es";
   const P = TPRO[lang];
   const I = TINFORME[lang];
@@ -9046,17 +9077,10 @@ function generarInforme(registrosTodos, modo, opts) {
     }
   }
 
-  // ── Diario (solo si se pidió) ──
-  if (incluirDiario) {
-    const conNota = regs.filter((r) => String(r.nota || "").trim().length >= 3);
-    if (conNota.length) {
-      sec(I.secDiario);
-      for (const r of conNota) {
-        const f = localDateFromTs(r.ts).toLocaleDateString(lang === "en" ? "en-US" : "es-AR");
-        h += `<p><span class="dim">${f}</span> — ${esc(r.nota)}</p>`;
-      }
-    }
-  }
+  // El informe analiza el diario —arriba— pero no lo transcribe. Antes había
+  // una opción que copiaba todas las notas una abajo de la otra: eso no es un
+  // informe, es el diario de vuelta, y encima convertía un documento que se
+  // puede mostrar a un profesional en algo privado de punta a punta.
 
   h += `<footer>${esc(I.pie)}</footer>`;
 
@@ -9068,9 +9092,9 @@ table{border-collapse:collapse;width:100%;font-size:0.9rem}th,td{text-align:left
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>Ciclos — ${esc(modo === "clinico" ? I.tituloClinico : I.tituloUsuario)}</title><style>${css}</style></head><body>${h}</body></html>`;
 }
 
-function descargarInforme(modo, dias, incluirDiario) {
+function descargarInforme(modo, dias) {
   const regs = typeof obtenerRegistros === "function" ? obtenerRegistros() : [];
-  const html = generarInforme(regs, modo, { dias, incluirDiario });
+  const html = generarInforme(regs, modo, { dias });
   if (!html) {
     alert(TINFORME[idioma === "en" ? "en" : "es"].insuficiente);
     return;
@@ -9167,10 +9191,43 @@ const TINFORME = {
   },
 };
 
+// ─── Copia de seguridad en JSON ───────────────────────────────────────────
+//
+// El CSV sirve para análisis afuera, pero no es reversible del todo: recorta
+// los espacios al principio y al final de una nota, un «⏎» escrito a mano se
+// convierte en salto de línea al volver, y cualquier campo que no esté en la
+// lista de columnas se pierde —lo que importa cuando el cuestionario cambie y
+// aparezcan preguntas nuevas. Encima exporta los registros normalizados, no
+// los originales.
+//
+// Esto copia lo que hay guardado, tal cual, sin tocar nada. Es lo que hay que
+// usar para respaldar. Sale como lista para que lo lea el mismo importador.
+function exportarJSON() {
+  const crudo = localStorage.getItem("ciclos") || "[]";
+  let n = 0;
+  try { n = JSON.parse(crudo).length; } catch (e) { n = 0; }
+  if (!n) {
+    alert(T[idioma].sinDatosExportar);
+    return;
+  }
+  const blob = new Blob([crudo], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  const fecha = new Date().toISOString().slice(0, 10);
+  const nombre = prompt(T[idioma].nombreArchivo, `ciclos_${fecha}`);
+  if (nombre === null) return; // canceló
+  a.download = nombre.endsWith(".json") ? nombre : nombre + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  try { localStorage.setItem(EXPORT_KEY, new Date().toISOString()); } catch (e) { /* sin espacio */ }
+  renderRecordatorioExport();
+}
+
 function exportarCSV() {
-  const registros = obtenerRegistros();
+  // Respaldo: todos los registros, sin depurar. Ver obtenerRegistrosCompletos.
+  const registros = obtenerRegistrosCompletos();
   if (!registros.length) {
-    alert("No hay datos para exportar.");
+    alert(T[idioma].sinDatosExportar);
     return;
   }
   const csvField = (v) => {
@@ -9200,7 +9257,7 @@ function exportarCSV() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   const fecha = new Date().toISOString().slice(0, 10);
-  const nombre = prompt("Nombre del archivo:", `ciclos_${fecha}`);
+  const nombre = prompt(T[idioma].nombreArchivo, `ciclos_${fecha}`);
   if (nombre === null) return; // canceló
   a.download = nombre.endsWith(".csv") ? nombre : nombre + ".csv";
   a.click();

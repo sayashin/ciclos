@@ -4,22 +4,99 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Ciclos — Check-in</title>
+  <title>Ciclos — Sabiduría Globalizada del s.XXI, de Federico Sulimovich</title>
+  <!-- Para que Google pueda encontrar esto.
+       Antes el título era "Ciclos — Check-in" y no había ni descripción ni
+       nada más: la página no contenía en ningún lugar visible el nombre del
+       libro ni el del autor, así que no había por dónde encontrarla buscando
+       ninguno de los dos. Buscando el dominio entero tampoco aparecía.
+       Esto es lo mínimo; lo que decide de verdad es que haya texto en la
+       página sobre el libro, no solo la aplicación. -->
+  <meta name="description"
+    content="Ciclos es la aplicación gratuita que implementa el marco de Sabiduría Globalizada del s.XXI, el libro de Federico Sulimovich: registrá cada día tu pensamiento, tus sentimientos y tu mundo material, y mirá los ciclos y las relaciones que forman a lo largo del tiempo.">
+  <link rel="canonical" href="https://sabiduriaglobalizada.com/">
+  <meta name="robots" content="index, follow">
+  <meta name="author" content="Federico Sulimovich">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sabiduría Globalizada">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://sabiduriaglobalizada.com/">
+  <meta property="og:title" content="Ciclos — Sabiduría Globalizada del s.XXI">
+  <meta property="og:description"
+    content="La aplicación gratuita del libro de Federico Sulimovich. Registrá tu día y mirá los ciclos que forman tu pensamiento, tus sentimientos y tu mundo material.">
+  <meta property="og:image" content="https://sabiduriaglobalizada.com/libro.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Ciclos — Sabiduría Globalizada del s.XXI">
+  <meta name="twitter:description"
+    content="La aplicación gratuita del libro de Federico Sulimovich.">
+  <meta name="twitter:image" content="https://sabiduriaglobalizada.com/libro.jpg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://sabiduriaglobalizada.com/#web",
+        "url": "https://sabiduriaglobalizada.com/",
+        "name": "Sabiduría Globalizada",
+        "inLanguage": "es",
+        "publisher": { "@id": "https://sabiduriaglobalizada.com/#autor" }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://sabiduriaglobalizada.com/#autor",
+        "name": "Federico Sulimovich",
+        "url": "https://sabiduriaglobalizada.com/",
+        "jobTitle": "Autor"
+      },
+      {
+        "@type": "Book",
+        "name": "Sabiduría Globalizada del s.XXI",
+        "author": { "@id": "https://sabiduriaglobalizada.com/#autor" },
+        "inLanguage": "es",
+        "isbn": "9780615911359",
+        "numberOfPages": 130,
+        "bookFormat": "https://schema.org/Paperback",
+        "image": "https://sabiduriaglobalizada.com/libro.jpg",
+        "description": "Un recorrido breve y profundo a la vez, que invita a la introspección personal y a la meditación.",
+        "workExample": {
+          "@type": "Book",
+          "name": "Globalized Wisdom of the XXI Century",
+          "inLanguage": "en",
+          "isbn": "9780692696941"
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "name": "Ciclos",
+        "url": "https://sabiduriaglobalizada.com/",
+        "applicationCategory": "HealthApplication",
+        "operatingSystem": "Web",
+        "inLanguage": ["es", "en"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@id": "https://sabiduriaglobalizada.com/#autor" },
+        "about": { "@type": "Book", "name": "Sabiduría Globalizada del s.XXI" }
+      }
+    ]
+  }
+  </script>
   <!-- Tipografías alojadas con la app, no pedidas a Google: así Ciclos no
        avisa de cada visita a un tercero y no se queda sin tipografía si la
        red del visitante bloquea ese dominio. -->
-  <link rel="stylesheet" href="fuentes.css?v=113">
+  <link rel="stylesheet" href="fuentes.css?v=118">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0d0d14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ciclos">
-  <link rel="stylesheet" href="styles.css?v=113">
+  <link rel="stylesheet" href="styles.css?v=118">
   <!-- Chart.js alojado con la app. Desde el CDN, cualquier bloqueador de
        publicidad o red que lo filtrara dejaba a Ciclos sin textos, sin
        bienvenida y sin análisis: analytics.js nombra Chart en su nivel
        superior y se cortaba ahí. -->
-  <script src="chart.umd.js?v=113"></script>
+  <script src="chart.umd.js?v=118"></script>
   <!-- Un error de JavaScript corta el resto del archivo en silencio: la app
        queda a medias y desde afuera parece que "un botón no anda". Esto lo
        muestra en pantalla en vez de esconderlo en la consola. Abriendo el
@@ -27,7 +104,7 @@
        ("Script error."), así que además se revisa hasta dónde llegó a
        ejecutarse cada archivo, que eso sí se puede saber siempre. -->
   <script>
-    window.CICLOS_VER = "113";
+    window.CICLOS_VER = "118";
     window.__ciclosErr = [];
     window.__ciclosDiag = function (msg) {
       window.__ciclosErr.push(msg);
@@ -106,6 +183,7 @@
                 type="number" id="cMundo" min="0" max="100" placeholder="%"
                 oninput="updateNorm('cSujeto','cMundo','normC')"></div>
           </div>
+          <div class="pista-100" data-i18n="pista100">ingresá un valor sobre el 100%</div>
           <div class="normalized" id="normC"></div>
         </div>
 
@@ -119,6 +197,7 @@
             <div class="split-item"><label data-i18n="labelCNegInput">negativos<br>(descuidar / imperfección /
                 disociación)</label><input type="number" id="cNeg" min="0" max="100" placeholder="%"></div>
           </div>
+          <div class="pista-100" data-i18n="pista100">ingresá un valor sobre el 100%</div>
         </div>
 
         <!-- Variables adicionales (0–3) -->
@@ -158,6 +237,7 @@
                 oninput="updateNorm('fExp','fCon','normF')">
             </div>
           </div>
+          <div class="pista-100" data-i18n="pista100">ingresá un valor sobre el 100%</div>
           <div class="normalized" id="normF"></div>
         </div>
 
@@ -175,6 +255,7 @@
             <div class="triple-item"><label data-i18n="labelAvr">rechazo</label><input type="number" id="fAvr" min="0"
                 max="100" placeholder="%" oninput="updateTriple()"></div>
           </div>
+          <div class="pista-100" data-i18n="pista100">ingresá un valor sobre el 100%</div>
           <div class="normalized" id="normFAA"></div>
         </div>
 
@@ -253,11 +334,13 @@
     <div style="display:flex;gap:0.6rem;margin-top:0.6rem;">
       <button class="submit-btn"
         style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
-        onclick="document.getElementById('importFile').click()" data-i18n="btnImportarCSV">⬇ importar base de
-        datos</button>
+        onclick="document.getElementById('importFile').click()" data-i18n="btnImportarCSV">⬇ recuperar una copia</button>
       <button class="submit-btn"
         style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
-        onclick="exportarCSV()" data-i18n="btnExportarCSV">⬆ exportar base de datos</button>
+        onclick="exportarJSON()" data-i18n="btnRespaldo">⬆ guardar una copia</button>
+      <button class="submit-btn"
+        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
+        onclick="exportarCSV()" data-i18n="btnExportarCSV2">⬆ exportar para planilla</button>
       <button class="submit-btn"
         style="flex:1;border-color:var(--c1);color:var(--c1);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.85;"
         onclick="abrirAnalisisPro()">✦ análisis pro</button>
@@ -402,8 +485,8 @@
   <!-- El ?v= fuerza al navegador a traer la versión nueva al publicar.
        Sin esto los usuarios siguen viendo la anterior aunque el servidor
        ya tenga la actualizada. Subir el número en cada publicación. -->
-  <script src="analytics.js?v=113" defer></script>
-  <script src="script.js?v=113" defer></script>
+  <script src="analytics.js?v=118" defer></script>
+  <script src="script.js?v=118" defer></script>
   <!-- Modal análisis pro -->
   <div id="modal-pro" class="modal-overlay" style="display:none;">
     <div class="modal-container" style="max-width:700px;width:90%;">
@@ -439,8 +522,8 @@
         <div class="bienv-presenta">
           <!-- La tapa cambia con el idioma; analytics.js elige cuál según
                data-src-es / data-src-en. -->
-          <img src="libro.jpg?v=113" class="bienv-portada" width="300" height="480"
-            data-src-es="libro.jpg?v=113" data-src-en="libro2.jpg?v=113"
+          <img src="libro.jpg?v=118" class="bienv-portada" width="300" height="480"
+            data-src-es="libro.jpg?v=118" data-src-en="libro2.jpg?v=118"
             data-alt-es="Sabiduría Globalizada del s.XXI — Federico Sulimovich"
             data-alt-en="Globalized Wisdom of the XXI Century — Federico Sulimovich"
             alt="Sabiduría Globalizada del s.XXI — Federico Sulimovich">
@@ -462,7 +545,7 @@
         <button class="submit-btn" onclick="cerrarBienvenida()" id="bienv-btn">empezar</button>
         <!-- Sello de versión: si esto no dice lo que tiene que decir, el
              navegador está sirviendo archivos viejos de su caché. -->
-        <div class="bienv-sello">v113</div>
+        <div class="bienv-sello">v118</div>
       </div>
     </div>
   </div>
@@ -487,7 +570,6 @@
           <label class="informe-opt"><input type="radio" name="infDias" value="90" checked> <span data-i18n="informe90">últimos 90 días</span></label>
           <label class="informe-opt"><input type="radio" name="infDias" value="0"> <span data-i18n="informeTodo">todo el historial</span></label>
         </div>
-        <label class="informe-opt"><input type="checkbox" id="infDiario"> <span data-i18n="informeDiario">incluir el diario</span></label>
         <div class="informe-nota" data-i18n="informeNota">Se descarga como archivo HTML: abrilo en cualquier navegador e imprimilo a PDF desde ahí. No sale de tu dispositivo hasta que vos lo compartas.</div>
         <button class="submit-btn" onclick="generarInformeDesdeModal()" data-i18n="informeGenerar">generar</button>
       </div>
