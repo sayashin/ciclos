@@ -112,7 +112,7 @@ const T = {
     sinDatosExportar: "No hay datos para exportar.",
     // Los botones dicen para qué sirven, no en qué formato sale el archivo:
     // "CSV" y "JSON" no significan nada para quien no programa.
-    btnRespaldo: "⬆ guardar una copia",
+    btnRespaldo: "⬆ exportar base de datos",
     btnExportarCSV2: "⬆ exportar para planilla",
     sinRegistrar: " sin registrar",
     tocarParaBorrar: "tocá el número para dejarlo sin registrar",
@@ -158,7 +158,7 @@ const T = {
     btnRegistrarDia: "registrar el día",
     btnMomentoAhora: "+ registrar un momento ahora",
     btnMostrarGraficos: "📊 mostrar gráficos",
-    btnImportarCSV: "⬇ recuperar una copia",
+    btnImportarCSV: "⬇ importar base de datos",
     // ── Modal espontáneo ──────────────────────────────────────────────────
     headerEspontaneo: "momento espontáneo",
     labelNota: "nota libre",
@@ -400,7 +400,7 @@ const T = {
     pista100: "enter a value out of 100%",
     nombreArchivo: "File name:",
     sinDatosExportar: "There is no data to export.",
-    btnRespaldo: "⬆ save a copy",
+    btnRespaldo: "⬆ export database",
     btnExportarCSV2: "⬆ export for spreadsheet",
     sinRegistrar: " not logged",
     tocarParaBorrar: "tap the number to leave it unlogged",
@@ -446,7 +446,7 @@ const T = {
     btnRegistrarDia: "log the day",
     btnMomentoAhora: "+ log a moment now",
     btnMostrarGraficos: "📊 show charts",
-    btnImportarCSV: "⬇ restore a copy",
+    btnImportarCSV: "⬇ import database",
     // ── Spontaneous modal ─────────────────────────────────────────────────
     headerEspontaneo: "spontaneous moment",
     labelNota: "free note",
@@ -4543,7 +4543,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "118"; // v118: los botones dicen para qué sirven
+const PRO_CACHE_VERSION = "127"; // v127: auditoría 16 — un criterio para todos los pares, reacciones en los dos sentidos, grupos por fuerza; precursores sin lo común
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5313,11 +5313,69 @@ const TPRO = {
     hoySinEstado: "Hoy no quedó definido por ningún estado: alguno de los tres ejes se mantuvo cerca del centro. Es un día de transición, no un día en blanco.",
     proArranque: (n) => `Llevás ${n} ${n === 1 ? "día registrado" : "días registrados"}. El análisis pro no es una lectura de hoy: busca patrones a lo largo del tiempo, y para eso necesita tiempo. Abajo está la lista de lo que se va abriendo y en qué día llega cada cosa. Lo primero aparece a los 7 días. Mientras tanto, los gráficos y el estado de cada jornada ya funcionan desde el primer registro.`,
     secRelaciones: "relaciones entre variables",
+    // ── Relaciones entre variables (cómo se relacionan, no solo cuándo se repiten) ──
+    rel: {
+      intro: "Lo que se ve descontando tu rutina semanal.",
+      insuficiente: (n, m) => `Para buscar relaciones entre variables hacen falta al menos ${m} días anotados. Llevás ${n}.`,
+      c2f2Titulo: "lo que pensás y lo que sentís",
+      c2f2MismoDia: (fuerza) => `Los días que pensás más en positivo de lo habitual, también sentís más atracción. Es una relación ${fuerza}.`,
+      c2f2MismoDiaNeg: (fuerza) => `Los días que pensás más en positivo de lo habitual, sentís más rechazo. Es una relación ${fuerza}.`,
+      c2f2Estable: "Aparece igual en las dos mitades de tu historial.",
+      c2f2Evento: (con, sin) => `Cuando te pasa algo —una ganancia o una pérdida— van ${con > sin ? "más" : "menos"} juntos que en los días tranquilos.`,
+      mismoDiaTitulo: "relaciones del mismo día",
+      otrasTitulo: "otras relaciones del mismo día",
+      linea: (polA, polB) => `Los días que vas más hacia ${polA} de lo habitual, también vas más hacia ${polB}.`,
+      grupo: (polos) => {
+        const resto = polos.slice(1).map((x) => `hacia ${x}`);
+        const lista = resto.length > 1 ? `${resto.slice(0, -1).join(", ")} y ${resto[resto.length - 1]}` : resto[0];
+        const cuantas = ["", "", "dos", "tres", "cuatro", "cinco", "seis"][polos.length];
+        return `Los días que vas más hacia ${polos[0]} de lo habitual, también vas más ${lista}: las ${cuantas} van juntas.`;
+      },
+      oculta: "Sin descontar tu rutina semanal no se ve.",
+      eventosTitulo: "ante una pérdida o una ganancia",
+      reaccion: (ev, polo) => `Los días con una ${ev} vas más hacia ${polo} que en un día tranquilo.`,
+      quienMasSiente: (ev) => `Ante una ${ev}, se mueve más lo que sentís que lo que pensás.`,
+      quienMasPiensa: (ev) => `Ante una ${ev}, se mueve más lo que pensás que lo que sentís.`,
+      perdida: "pérdida", ganancia: "ganancia",
+      diasCon: (n, ev) => `${n} días con ${ev}`,
+      recuperaPiensa: "Después de una pérdida, lo que pensás vuelve a lo habitual antes que lo que sentís.",
+      recuperaSiente: "Después de una pérdida, lo que sentís vuelve a lo habitual antes que lo que pensás.",
+      dirTitulo: "de un día al siguiente",
+      dirLinea: (polA, polB) => `Al día siguiente de ir más hacia ${polA} de lo habitual, vas más hacia ${polB}.`,
+      segundoTitulo: "más allá de la correlación",
+      intensidad: (a, b, r) => `Los días con más ${a} tenés ${r >= 0 ? "también más" : "menos"} ${b}.`,
+      intA: { m2: "acontecimientos", c2: "pensamientos marcados", f2: "carga emocional" },
+      intB: { m2: "acontecimientos", c2: "pensamientos marcados", f2: "carga emocional (atracción o rechazo, en vez de armonía)" },
+      condicional: (nombre, ra, rb) => {
+        const m = ra > rb ? "más" : "menos";
+        return {
+          "C2F2|evento": `Lo que pensás y lo que sentís van ${m} juntos los días que te pasa algo —una ganancia o una pérdida— que los días tranquilos.`,
+          "C2F2|C1": `Lo que pensás y lo que sentís van ${m} juntos los días que tu conciencia mira más hacia el mundo de lo habitual que los días que mira más hacia vos.`,
+          "F1M1|F2": `La expansión y la actividad van ${m} juntas los días que sentís más atracción de lo habitual que los días que sentís menos.`,
+        }[nombre] || "";
+      },
+      interaccion: (d) => `La expansión y la actividad van ${d > 0 ? "más" : "menos"} juntas los días que tu conciencia mira más hacia el mundo de lo habitual.`,
+      desacople: (pEv, pNo) => `Los días que te pasa algo, lo que pensás y lo que sentís se apartan de lo habitual para lados opuestos ${pEv > pNo ? "más" : "menos"} seguido que los días tranquilos.`,
+      noLineal: (x, polo) => {
+        const X = { M1: "tu actividad", F1: "tu expansión", sueno: "tus horas de sueño" }[x] || x;
+        return `Con ${X} en un punto medio vas más hacia ${polo} que en los dos extremos.`;
+      },
+      rachaSi: (a, b) => `Después de varios días seguidos más hacia ${a} de lo habitual, vienen días más hacia ${b}.`,
+      rachas: "rachas",
+      lagTitulo: "relaciones con días de diferencia",
+      comoTitulo: "cómo se obtuvieron",
+      comoLeer: (total) => `Cada día se compara con tus días iguales de la semana: un martes contra tus martes de siempre. Se hicieron ${total} pruebas juntas y acá aparece solo lo que las pasó, salió igual en las dos mitades de tu historial y tiene un tamaño que importa. C1 con C2, y C1 con M2, comparten preguntas en sus fórmulas, así que no se cuentan.`,
+      fuerza: (r) => { const a = Math.abs(r); return a >= 0.6 ? "muy fuerte" : a >= 0.4 ? "clara" : a >= 0.25 ? "moderada" : "débil"; },
+    },
     secClustering: "tus tipos de día",
     secPrecursores: "precursores de tus días extremos",
     secPredictibilidad: "predictibilidad: reloj vs clima",
     secHmm: "fases de tu vida (secuencias)",
     secVocabulario: "vocabulario de tus días",
+    // Título de la sección del diario en el análisis pro. Se había borrado en
+    // la v114 junto con la transcripción del diario en el informe, creyendo
+    // que solo la usaba esa parte: el panel pro mostraba "undefined".
+    secDiario: "tu diario",
     introDiario: "Lo que escribís, leído junto a lo que marcás. Todo se calcula en este dispositivo: las notas no salen de acá.",
     diarioCobertura: (nn, n, pct) => `${nn} notas en ${n} días (${pct}%), de ${nn === 1 ? "una" : "unas"} ${"{L}"} caracteres típicos.`,
     diarioLargo: (nn, n, pct, largo) => `${nn} notas en ${n} días (${pct}%). Largo típico: ${largo} caracteres.`,
@@ -5340,7 +5398,7 @@ const TPRO = {
     corrNula: "va por su cuenta",
     corrSentidoInverso: "en sentido inverso",
     corrHacia: (polo) => `hacia ${polo}`,
-    diarioConcComoLeer: "Se compara el tono del texto de cada nota con el valor que marcaste ese mismo día. El polo que se nombra es hacia dónde se inclina tu día cuando escribís en tono más positivo; «va por su cuenta» significa que no hay relación apreciable.",
+    diarioConcComoLeer: "Se compara el tono del texto de cada nota con el valor que marcaste ese mismo día. El polo que se nombra es hacia dónde se inclina tu día cuando escribís en tono más positivo.",
     diarioConcVar: (nombre, r) => `${nombre}: ${r}`,
     diarioConcMejor: (nombre) => `Con lo que más coincide tu escritura es con <strong>${nombre}</strong>.`,
     diarioVocabTension: (cuad, n) => `en tus días de ${cuad} (${n} notas)`,
@@ -5398,7 +5456,6 @@ const TPRO = {
     introRelaciones: "Cuando una variable se mueve, ¿alguna otra la sigue días después? Correlación con retardo — no implica causa.",
     introClustering: "Tus días agrupados por parecido entre sí, mirando las 6 variables a la vez. Los grupos salen de tus propios datos, y cada día se archiva en el más cercano. Ojo con una cosa: el nombre de un grupo es el promedio de todos sus días, así que puede no describir a un día en particular — por eso tu último día aparece primero, con su propia lectura. (Las fases, más abajo, miran en cambio períodos que duran varios días.)",
     introPrecursores: "¿Qué pasó en los 2 días previos a tus días más marcados? Se comparan las 6 variables y tu sueño contra lo normal en tu historial. La frase en cursiva resume el nivel de actividad previo (conciencia + fuerza + actividad juntas); las líneas de abajo muestran cada variable por separado. Correlación, no causa — la lectura es tuya.",
-    precOmitidosTxt: (lista) => `No se muestran: ${lista} — esos días no se distinguen lo suficiente de un día normal tuyo como para sacar conclusiones.`,
     introPredictibilidad: "¿Qué tan bien se puede anticipar cada variable? 100% = sigue un patrón fiable (reloj) · 0% = solo se puede observar (clima).",
     introHmm: (K) => `Tu vida agrupada en ${K} fases que duran varios días. A diferencia de los tipos de día — donde cada día se mira solo —, acá importa la permanencia: cuánto dura cada fase y hacia dónde suele pasar después. La cantidad de fases la elige el análisis probando de 2 a 5 y quedándose con la que mejor explica tus datos.`,
     introVocabulario: "Los ítems singulares, fuera de las curvas: qué se repite, qué aparece junto más de lo que el azar explica, y qué es raro. La interpretación es tuya.",
@@ -5515,15 +5572,6 @@ const TPRO = {
       },
     },
     precDias: (n) => `— tus ${n} días más marcados`,
-    contrasteIntro: (otro) => `qué los distingue de tus ${otro}:`,
-    contrasteLinea: (variable, aquí, allá) => `${variable}: ${aquí} antes de estos días, ${allá} antes de aquellos`,
-    contrasteEncima: (n) => `${n} puntos por encima de lo normal`,
-    contrasteDebajo: (n) => `${n} puntos por debajo de lo normal`,
-    contrasteEnNorma: "lo normal",
-    contrasteSuenoLabel: "sueño",
-    contrasteSuenoMenos: (h) => `${h}h menos`,
-    contrasteSuenoMas: (h) => `${h}h más`,
-    contrasteSuenoIgual: "el habitual",
     precHallazgo: (variable, desvio) => `${variable}: ${desvio} que lo normal en los 2 días previos`,
     precSueno: (antes, norma, diff) => `sueño de las 2 noches previas: ${antes}h · lo normal ${norma}h · diferencia ${diff}h`,
 
@@ -5553,9 +5601,8 @@ const TPRO = {
     vocDiversidad: (d) => `diversidad: ${d} sentimientos por día en promedio`,
     vocJuntos: "aparecen juntos más que el azar",
     vocNotaPct: "Los porcentajes son sobre el total de sentimientos que registraste: qué parte de tu vida emocional ocupa cada uno.",
-    vocNotaLift: "Cada línea compara dos grupos: los días con ese sentimiento y todos los demás. Mirá las proporciones, no los números sueltos — los grupos tienen tamaños muy distintos.",
     vocNotaFiltro: (probadas, descartadas) => `Se miraron ${probadas} combinaciones y solo quedan las que no se explican por azar. Con tantos intentos algo siempre coincide, así que cada una se mide contra lo que habría dado el azar solo${descartadas > 0 ? `; ${descartadas} ${descartadas === 1 ? "quedó afuera" : "quedaron afuera"} por no llegar` : ""}.`,
-    vocCruce: (a, b, juntos, diasA, otrosDias, otrasVeces) => `De tus ${diasA} días con <strong>${a}</strong>, <strong>${juntos}</strong> tuvieron también ${b}. En los otros ${otrosDias} días, ${b} apareció <strong>${otrasVeces}</strong> ${otrasVeces === 1 ? "vez" : "veces"}.`,
+    vocCruce: (a, b, juntos, diasA) => `De tus ${diasA} días con <strong>${a}</strong>, <strong>${juntos}</strong> tuvieron también ${b}.`,
     // El grado ("algo", "bastante", "mucho") viene de la proporción entre los
     // dos lados: así la frase cambia de tono en vez de aparecer y desaparecer.
     vocGrado: { algo: "algo más", bastante: "bastante más", mucho: "mucho más" },
@@ -5625,11 +5672,65 @@ const TPRO = {
     hoySinEstado: "Today wasn't defined by any state: one of the three axes stayed near the center. It's a transition day, not a blank one.",
     proArranque: (n) => `You've logged ${n} ${n === 1 ? "day" : "days"}. Pro analysis isn't a reading of today: it looks for patterns over time, and that takes time. Below is the list of what unlocks and on which day. The first thing arrives at 7 days. Meanwhile, the charts and each day's state already work from the very first entry.`,
     secRelaciones: "relationships between variables",
+    rel: {
+      intro: "What shows up once your weekly routine is taken out.",
+      insuficiente: (n, m) => `Looking for relationships between variables needs at least ${m} logged days. You have ${n}.`,
+      c2f2Titulo: "what you think and what you feel",
+      c2f2MismoDia: (fuerza) => `On days you think more positively than usual, you also feel more attraction. It's a ${fuerza} relationship.`,
+      c2f2MismoDiaNeg: (fuerza) => `On days you think more positively than usual, you feel more rejection. It's a ${fuerza} relationship.`,
+      c2f2Estable: "It shows up the same in both halves of your history.",
+      c2f2Evento: (con, sin) => `When something happens to you —a gain or a loss— they move ${con > sin ? "more" : "less"} together than on quiet days.`,
+      mismoDiaTitulo: "same-day relationships",
+      otrasTitulo: "other same-day relationships",
+      linea: (polA, polB) => `On days you lean more toward ${polA} than usual, you also lean more toward ${polB}.`,
+      grupo: (polos) => {
+        const resto = polos.slice(1).map((x) => `toward ${x}`);
+        const lista = resto.length > 1 ? `${resto.slice(0, -1).join(", ")} and ${resto[resto.length - 1]}` : resto[0];
+        const cuantas = ["", "", "two", "three", "four", "five", "six"][polos.length];
+        return `On days you lean more toward ${polos[0]} than usual, you also lean more ${lista}: the ${cuantas} go together.`;
+      },
+      oculta: "Without taking out your weekly routine it doesn't show.",
+      eventosTitulo: "after a loss or a gain",
+      reaccion: (ev, polo) => `On days with a ${ev} you lean more toward ${polo} than on a quiet day.`,
+      quienMasSiente: (ev) => `After a ${ev}, what you feel moves more than what you think.`,
+      quienMasPiensa: (ev) => `After a ${ev}, what you think moves more than what you feel.`,
+      perdida: "loss", ganancia: "gain",
+      diasCon: (n, ev) => `${n} days with a ${ev}`,
+      recuperaPiensa: "After a loss, what you think returns to usual before what you feel.",
+      recuperaSiente: "After a loss, what you feel returns to usual before what you think.",
+      dirTitulo: "from one day to the next",
+      dirLinea: (polA, polB) => `The day after leaning more toward ${polA} than usual, you lean more toward ${polB}.`,
+      segundoTitulo: "beyond correlation",
+      intensidad: (a, b, r) => `On days with more ${a} you ${r >= 0 ? "also have more" : "have less"} ${b}.`,
+      intA: { m2: "events", c2: "marked thoughts", f2: "emotional charge" },
+      intB: { m2: "events", c2: "marked thoughts", f2: "emotional charge (attraction or rejection, rather than harmony)" },
+      condicional: (nombre, ra, rb) => {
+        const m = ra > rb ? "more" : "less";
+        return {
+          "C2F2|evento": `What you think and what you feel move ${m} together on days something happens to you —a gain or a loss— than on quiet days.`,
+          "C2F2|C1": `What you think and what you feel move ${m} together on days your awareness faces the world more than usual than on days it faces yourself more.`,
+          "F1M1|F2": `Expansion and activity move ${m} together on days you feel more attraction than usual than on days you feel less.`,
+        }[nombre] || "";
+      },
+      interaccion: (d) => `Expansion and activity move ${d > 0 ? "more" : "less"} together on days your awareness faces the world more than usual.`,
+      desacople: (pEv, pNo) => `On days something happens to you, what you think and what you feel move away from usual in opposite directions ${pEv > pNo ? "more" : "less"} often than on quiet days.`,
+      noLineal: (x, polo) => {
+        const X = { M1: "your activity", F1: "your expansion", sueno: "your hours of sleep" }[x] || x;
+        return `With ${X} at a middle point you lean more toward ${polo} than at either extreme.`;
+      },
+      rachaSi: (a, b) => `After several days in a row leaning more toward ${a} than usual, days leaning more toward ${b} follow.`,
+      rachas: "streaks",
+      lagTitulo: "relationships a few days apart",
+      comoTitulo: "how these were found",
+      comoLeer: (total) => `Each day is compared with your same weekdays: a Tuesday against your usual Tuesdays. ${total} tests were run together, and only what passed them, came out the same in both halves of your history and is large enough to matter appears here. C1 with C2, and C1 with M2, share questions in their formulas, so they don't count.`,
+      fuerza: (r) => { const a = Math.abs(r); return a >= 0.6 ? "very strong" : a >= 0.4 ? "clear" : a >= 0.25 ? "moderate" : "weak"; },
+    },
     secClustering: "your types of days",
     secPrecursores: "precursors of your extreme days",
     secPredictibilidad: "predictability: clock vs weather",
     secHmm: "phases of your life (sequences)",
     secVocabulario: "vocabulary of your days",
+    secDiario: "your journal",
     introDiario: "What you write, read alongside what you log. Everything is computed on this device: the notes never leave it.",
     diarioLargo: (nn, n, pct, largo) => `${nn} notes across ${n} days (${pct}%). Typical length: ${largo} characters.`,
     diarioSesgoParejo: "You write equally on intense and quiet days: the journal doesn't only come out when something happens.",
@@ -5651,7 +5752,7 @@ const TPRO = {
     corrNula: "goes its own way",
     corrSentidoInverso: "in the opposite direction",
     corrHacia: (polo) => `toward ${polo}`,
-    diarioConcComoLeer: "Each note's text tone is compared with the value you logged that same day. The pole named is where your day leans when you write in a more positive tone; \"goes its own way\" means no appreciable relation.",
+    diarioConcComoLeer: "Each note's text tone is compared with the value you logged that same day. The pole named is where your day leans when you write in a more positive tone.",
     diarioConcVar: (nombre, r) => `${nombre}: ${r}`,
     diarioConcMejor: (nombre) => `What your writing matches most is <strong>${nombre}</strong>.`,
     diarioVocabTension: (cuad, n) => `on your ${cuad} days (${n} notes)`,
@@ -5707,7 +5808,6 @@ const TPRO = {
     introRelaciones: "When one variable moves, does another follow days later? Lagged correlation — it does not imply cause.",
     introClustering: "Your days grouped by similarity, looking at all 6 variables at once. The groups emerge from your own data, and each day is filed into the nearest one. One caveat: a group's name is the average of all its days, so it may not describe any particular day — which is why your last day appears first, with a reading of its own. (Phases, further down, look at multi-day periods instead.)",
     introPrecursores: "What happened in the 2 days before your most marked days? All 6 variables and your sleep are compared against your personal norm. The line in italics summarizes the prior activity level (awareness + force + activity together); the lines below show each variable separately. Correlation, not cause — the reading is yours.",
-    precOmitidosTxt: (lista) => `Not shown: ${lista} — those days aren't distinct enough from a normal day of yours to draw conclusions.`,
     introPredictibilidad: "How well can each variable be anticipated? 100% = follows a reliable pattern (clock) · 0% = can only be observed (weather).",
     introHmm: (K) => `Your life grouped into ${K} phases that last several days. Unlike types of days — where each day is seen alone — here persistence matters: how long each phase lasts and where it usually goes next. The number of phases is chosen by the analysis, trying 2 to 5 and keeping the one that best explains your data.`,
     introVocabulario: "The singular items, outside the curves: what repeats, what appears together more than chance explains, and what is rare. The interpretation is yours.",
@@ -5816,15 +5916,6 @@ const TPRO = {
       },
     },
     precDias: (n) => `— your ${n} most marked days`,
-    contrasteIntro: (otro) => `what sets them apart from your ${otro}:`,
-    contrasteLinea: (variable, aquí, allá) => `${variable}: ${aquí} before these days, ${allá} before those`,
-    contrasteEncima: (n) => `${n} points above your norm`,
-    contrasteDebajo: (n) => `${n} points below your norm`,
-    contrasteEnNorma: "at your norm",
-    contrasteSuenoLabel: "sleep",
-    contrasteSuenoMenos: (h) => `${h}h less`,
-    contrasteSuenoMas: (h) => `${h}h more`,
-    contrasteSuenoIgual: "as usual",
     precHallazgo: (variable, desvio) => `${variable}: ${desvio} than normal in the 2 prior days`,
     precSueno: (antes, norma, diff) => `sleep on the 2 prior nights: ${antes}h · your norm ${norma}h · difference ${diff}h`,
 
@@ -5852,9 +5943,8 @@ const TPRO = {
     vocDiversidad: (d) => `diversity: ${d} feelings per day on average`,
     vocJuntos: "appear together more than chance",
     vocNotaPct: "Percentages are out of all the feelings you logged: what share of your emotional life each one takes up.",
-    vocNotaLift: "Each line compares two groups: the days with that feeling and all the rest. Look at the proportions, not the raw numbers — the groups are very different in size.",
     vocNotaFiltro: (probadas, descartadas) => `${probadas} combinations were examined and only the ones chance does not explain are kept. With that many tries something always lines up, so each one is measured against what chance alone would have given${descartadas > 0 ? `; ${descartadas} did not make it` : ""}.`,
-    vocCruce: (a, b, juntos, diasA, otrosDias, otrasVeces) => `Of your ${diasA} days with <strong>${a}</strong>, <strong>${juntos}</strong> also had ${b}. On the other ${otrosDias} days, ${b} showed up <strong>${otrasVeces}</strong> ${otrasVeces === 1 ? "time" : "times"}.`,
+    vocCruce: (a, b, juntos, diasA) => `Of your ${diasA} days with <strong>${a}</strong>, <strong>${juntos}</strong> also had ${b}.`,
     vocGrado: { algo: "somewhat more", bastante: "considerably more", mucho: "far more" },
     vocEspejos: {
       erroresAciertos: (a, b, g) => `You log errors on ${a} days and successes on ${b} — you record ${g} ${a > b ? "of what goes wrong than what goes right" : "of what goes right than what goes wrong"}.`,
@@ -7637,6 +7727,8 @@ function calcularVocabulario(registros) {
 // Generalizado a 4 tipos de día objetivo, cada uno con textos propios según
 // el patrón detectado (actividad previa alta / baja / sin patrón).
 // Incluye el sueño de las noches previas como precursor si está registrado.
+// Una diferencia de sueño de menos de una hora no se destaca.
+const PREC_SUENO_MIN = 1;
 const PRECURSOR_OBJETIVOS = [
   // serie: índice en scores, o "tension" para la serie derivada de tensión
   {
@@ -7753,6 +7845,7 @@ function calcularPrecursores(scores, n, registros, fechas = null) {
     // Desviación de cada variable 1-2 días antes vs su norma
     const hallazgos = [];
     const diffsActividad = [];
+    const desvios = Array(6).fill(null); // todos, pasen o no el umbral
     for (let v = 0; v < 6; v++) {
       const antes = [];
       for (const { i } of extremos) {
@@ -7764,6 +7857,7 @@ function calcularPrecursores(scores, n, registros, fechas = null) {
       if (antes.length < 4) continue;
       const norma = mean(scores[v]);
       const diff = mean(antes) - norma;
+      desvios[v] = diff;
       if (v === 0 || v === 2 || v === 4) diffsActividad.push(diff);
       if (Math.abs(diff) > 8) {
         hallazgos.push({ v, variable: NOMBRES[v], antes: mean(antes), norma, diff });
@@ -7772,6 +7866,7 @@ function calcularPrecursores(scores, n, registros, fechas = null) {
 
     // Sueño de las 1-2 noches previas
     let sueno = null;
+    let suenoDesvio = null;
     if (suenoOk) {
       const antesS = [];
       for (const { i } of extremos) {
@@ -7782,7 +7877,8 @@ function calcularPrecursores(scores, n, registros, fechas = null) {
       }
       if (antesS.length >= 4) {
         const diffS = mean(antesS) - suenoNorma;
-        if (Math.abs(diffS) >= 0.6) {
+        suenoDesvio = diffS;
+        if (Math.abs(diffS) >= PREC_SUENO_MIN) {
           sueno = { antes: mean(antesS), norma: suenoNorma, diff: diffS };
         }
       }
@@ -7797,59 +7893,40 @@ function calcularPrecursores(scores, n, registros, fechas = null) {
       patronKey,
       hallazgos,
       sueno,
+      desvios,
+      suenoDesvio,
       nExtremos: extremos.length,
     });
   }
 
-  // ── Contrastes: cuando dos objetivos reciben la MISMA frase-titular,
-  // el titular deja de informar. Buscamos qué los diferencia de verdad.
-  const PARES_CONTRASTE = [
-    ["c2bajo", "c2alto"],   // pensamientos: peores vs mejores
-    ["f2bajo", "f2alto"],   // emociones: negativas vs positivas
-    ["m2neg", "m2pos"],     // materia: pérdidas vs ganancias
-  ];
+  // ── Lo que un tipo de día comparte con su opuesto no lo distingue ──
+  // Si tanto los días de pensamientos bajos como los de pensamientos altos
+  // llegan después de días de actividad, la actividad previa no anuncia ni
+  // unos ni otros: es lo que tienen en común, y no se dice. De cada tipo
+  // queda solo aquello en lo que sobresale y su opuesto no. Antes se
+  // mostraban los dos con la misma frase y, abajo, una lista de diferencias
+  // de pocas décimas.
+  const ESPEJOS = { c2bajo: "c2alto", c2alto: "c2bajo", f2bajo: "f2alto", f2alto: "f2bajo", m2neg: "m2pos", m2pos: "m2neg" };
   const porId = {};
   for (const o of objetivos) porId[o.id] = o;
-
-  for (const [idA, idB] of PARES_CONTRASTE) {
-    const a = porId[idA], b = porId[idB];
-    if (!a || !b) continue;
-    if (a.patronKey !== b.patronKey) continue; // titulares ya distintos: no hace falta
-
-    // Diferencias por variable: qué se desvía en uno y no en el otro (o al revés)
-    const difs = [];
-    for (let v = 0; v < 6; v++) {
-      const hA = a.hallazgos.find((h) => h.v === v);
-      const hB = b.hallazgos.find((h) => h.v === v);
-      const dA = hA ? hA.diff : 0;
-      const dB = hB ? hB.diff : 0;
-      // Relevante si difieren claramente entre sí
-      if (Math.abs(dA - dB) >= 8) {
-        difs.push({ v, difA: dA, difB: dB, presenteA: !!hA, presenteB: !!hB });
-      }
-    }
-    // Sueño
-    let difSueno = null;
-    const sA = a.sueno ? a.sueno.diff : 0;
-    const sB = b.sueno ? b.sueno.diff : 0;
-    if (Math.abs(sA - sB) >= 0.4) {
-      difSueno = { difA: sA, difB: sB, presenteA: !!a.sueno, presenteB: !!b.sueno };
-    }
-
-    if (difs.length > 0 || difSueno) {
-      // ordenar por magnitud de la diferencia, quedarse con las 3 más fuertes
-      difs.sort((x, y) => Math.abs(y.difA - y.difB) - Math.abs(x.difA - x.difB));
-      a.contraste = { otroId: idB, difs: difs.slice(0, 3), sueno: difSueno };
-      b.contraste = { otroId: idA, difs: difs.slice(0, 3).map((d) => ({
-        v: d.v, difA: d.difB, difB: d.difA, presenteA: d.presenteB, presenteB: d.presenteA,
-      })), sueno: difSueno ? {
-        difA: difSueno.difB, difB: difSueno.difA,
-        presenteA: difSueno.presenteB, presenteB: difSueno.presenteA,
-      } : null };
-    }
+  // Sobresale si el opuesto va para el otro lado, o va para el mismo pero
+  // con menos de la mitad.
+  const sobresale = (d, dOtro) =>
+    dOtro === null || dOtro === undefined ||
+    Math.sign(dOtro) !== Math.sign(d) || Math.abs(dOtro) < Math.abs(d) * 0.5;
+  const visibles = [];
+  for (const o of objetivos) {
+    const otro = porId[ESPEJOS[o.id]];
+    const hallazgos = otro ? o.hallazgos.filter((h) => sobresale(h.diff, otro.desvios[h.v])) : o.hallazgos;
+    const sueno = o.sueno && (!otro || sobresale(o.sueno.diff, otro.suenoDesvio)) ? o.sueno : null;
+    // La frase sobre la actividad previa: solo si dice algo ("no hay
+    // relación" no es un hallazgo) y su opuesto no recibe la misma.
+    const titular = o.patronKey !== "neutro" && (!otro || otro.patronKey !== o.patronKey) ? o.patronKey : null;
+    if (!titular && !hallazgos.length && !sueno) continue; // nada que decir
+    visibles.push({ id: o.id, patronKey: o.patronKey, titular, hallazgos, sueno, nExtremos: o.nExtremos });
   }
 
-  return objetivos.length > 0 ? { objetivos, omitidos } : null;
+  return visibles.length > 0 ? { objetivos: visibles, omitidos } : null;
 }
 
 // ── Predictibilidad: ¿qué tan "reloj" o "clima" es cada variable? ──────────
@@ -7965,6 +8042,777 @@ function calcularPredictibilidad(scores, fechas, n) {
   return resultados;
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// RELACIONES ENTRE VARIABLES
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// Hasta acá Ciclos buscaba cuándo se repite cada variable. Esto busca cómo se
+// relacionan entre sí: si lo que pensás y lo que sentís van juntos, si una va
+// antes que la otra, si una relación cambia según lo que te pasa, qué se
+// recupera primero después de una pérdida.
+//
+// El riesgo de buscar en tantas direcciones a la vez es encontrar dibujos en
+// el ruido: con cincuenta pruebas, alguna sale "significativa" por azar. Hay
+// dos salvaguardas, y las dos valen para TODO lo de esta sección:
+//
+//   1. Todas las pruebas forman una sola familia y pasan juntas por
+//      Benjamini-Hochberg. Una relación tiene que sobrevivir sabiendo que se
+//      probaron todas las demás.
+//
+//   2. A falta de otras personas con quienes comparar, el historial se parte
+//      en dos mitades y la relación tiene que aparecer en las dos, con el
+//      mismo signo y un tamaño parecido. Es lo más cerca de "replicar" que se
+//      puede llegar con los datos de una sola persona.
+//
+// Lo que pasa las dos queda CONFIRMADO. Lo que pasa una sola, o tiene una p
+// nominal chica pero no sobrevive la familia, queda EXPLORATORIO y se dice
+// así. Lo demás no se muestra como hallazgo.
+//
+// Todo se calcula sobre el calendario —días que faltan son huecos, no se
+// saltean— y con la rutina semanal descontada: si una persona trabaja de lunes
+// a viernes, casi todas sus variables se mueven con el calendario, y eso
+// fabrica correlaciones que no dicen nada de cómo se relacionan entre sí.
+
+const REL_MIN_DIAS = 60;    // días anotados para que valga la pena
+const REL_Q = 0.05;         // Benjamini-Hochberg sobre toda la familia
+const REL_MITAD_MIN = 0.5;  // en cada mitad, al menos la mitad del efecto total
+
+// Pares que comparten preguntas en sus fórmulas. Los diez ítems de
+// pensamiento también corren el balance sujeto/mundo de C1, y los
+// acontecimientos materiales cuentan como "objeto" en C1. Una correlación en
+// estos pares está en parte armada por la fórmula, así que no se prueba como
+// hipótesis ni se muestra como descubrimiento: se dice que comparten.
+// (Verificado leyendo qué campos usa cada variable. C2–F2, C1–M1 y F1–F2 no
+// comparten ninguno.)
+const REL_COMPARTEN = new Set(["0-1", "0-5"]);
+const REL_P_EXPLORA = 0.05; // p nominal para mostrar algo como exploratorio
+
+// ── Estadística ───────────────────────────────────────────────────────────
+
+// Beta incompleta regularizada, para la t de Student exacta. Con mitades de
+// historial o con pocos acontecimientos los grados de libertad son pocos, y
+// ahí la aproximación normal se equivoca.
+function relBetaCF(a, b, x) {
+  const MAXIT = 300, EPS = 3e-12, FPMIN = 1e-300;
+  const qab = a + b, qap = a + 1, qam = a - 1;
+  let c = 1, d = 1 - (qab * x) / qap;
+  if (Math.abs(d) < FPMIN) d = FPMIN;
+  d = 1 / d;
+  let h = d;
+  for (let m = 1; m <= MAXIT; m++) {
+    const m2 = 2 * m;
+    let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d; h *= d * c;
+    aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < EPS) break;
+  }
+  return h;
+}
+function relBetaI(a, b, x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const lbt = lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x);
+  const bt = Math.exp(lbt);
+  if (x < (a + 1) / (a + b + 2)) return (bt * relBetaCF(a, b, x)) / a;
+  return 1 - (bt * relBetaCF(b, a, 1 - x)) / b;
+}
+// p bilateral de una t con gl grados de libertad
+function relPT(t, gl) {
+  if (!Number.isFinite(t) || !(gl > 0)) return 1;
+  return Math.min(1, Math.max(0, relBetaI(gl / 2, 0.5, gl / (gl + t * t))));
+}
+// p bilateral de una correlación con n efectivo
+function relPR(r, n) {
+  if (!(n > 3) || !Number.isFinite(r)) return 1;
+  const rr = Math.min(0.999999, Math.abs(r));
+  return relPT(rr * Math.sqrt((n - 2) / (1 - rr * rr)), n - 2);
+}
+// p bilateral normal (para diferencias de correlaciones por Fisher)
+function relPZ(z) {
+  if (!Number.isFinite(z)) return 1;
+  // complemento de la normal por la función de error (Abramowitz-Stegun)
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return Math.min(1, Math.max(0, 1 - y));
+}
+// p binomial bilateral exacta (prueba de los signos)
+function relPBinom(k, n) {
+  if (!(n > 0)) return 1;
+  const lo = Math.min(k, n - k);
+  let acc = 0;
+  for (let i = 0; i <= lo; i++) acc += Math.exp(lnComb(n, i) - n * Math.LN2);
+  return Math.min(1, 2 * acc);
+}
+
+function relFin(v) {
+  return v !== null && v !== undefined && Number.isFinite(v);
+}
+function relMedia(a) {
+  const f = a.filter(relFin);
+  return f.length ? f.reduce((s, v) => s + v, 0) / f.length : null;
+}
+function relDesvio(a) {
+  const f = a.filter(relFin);
+  if (f.length < 2) return null;
+  const m = f.reduce((s, v) => s + v, 0) / f.length;
+  return Math.sqrt(f.reduce((s, v) => s + (v - m) ** 2, 0) / (f.length - 1));
+}
+function relCorr(xs, ys) {
+  const n = xs.length;
+  if (n < 3) return null;
+  let mx = 0, my = 0;
+  for (let i = 0; i < n; i++) { mx += xs[i]; my += ys[i]; }
+  mx /= n; my /= n;
+  let num = 0, sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - mx, dy = ys[i] - my;
+    num += dx * dy; sx += dx * dx; sy += dy * dy;
+  }
+  return sx * sy > 0 ? num / Math.sqrt(sx * sy) : null;
+}
+// Pares (a[i], b[i+lag]) donde los dos días existen.
+function relPares(a, b, lag = 0) {
+  const xs = [], ys = [];
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i + lag < n; i++) {
+    if (relFin(a[i]) && relFin(b[i + lag])) { xs.push(a[i]); ys.push(b[i + lag]); }
+  }
+  return { xs, ys };
+}
+function relCorrSerie(a, b, lag = 0) {
+  const { xs, ys } = relPares(a, b, lag);
+  return { r: relCorr(xs, ys), n: xs.length };
+}
+
+// N efectivo de Bartlett. Días seguidos se parecen entre sí, así que 200 días
+// no son 200 observaciones independientes: N_ef = N / (1 + 2·Σ ρa(k)·ρb(k)).
+// Se guarda la autocorrelación de cada serie para no recalcularla en cada par.
+const relAcfCache = new WeakMap();
+function relAcf(a, maxK = 20) {
+  if (relAcfCache.has(a)) return relAcfCache.get(a);
+  const out = [];
+  for (let k = 1; k <= maxK; k++) {
+    const { r, n } = relCorrSerie(a, a, k);
+    out.push(n > 10 && relFin(r) ? r : 0);
+  }
+  relAcfCache.set(a, out);
+  return out;
+}
+function relNEf(a, b, nPares) {
+  const ra = relAcf(a), rb = relAcf(b);
+  let s = 0;
+  for (let k = 0; k < ra.length; k++) s += ra[k] * rb[k];
+  return Math.max(6, Math.min(nPares, nPares / (1 + 2 * s)));
+}
+
+// Cuánto achica el N la memoria de las series: n / N_ef. Las pruebas que no
+// son una correlación directa —regresiones, grupos de días, diferencias— lo
+// usan para no tratar como independientes días que se parecen entre sí.
+// Sin esto, con series de memoria moderada, el 8% de historiales hechos de
+// puro ruido salía con algún "confirmado".
+function relFactor(a, b, nPares) {
+  return nPares > 6 ? Math.max(1, nPares / relNEf(a, b, nPares)) : 1;
+}
+// Pone valores de vuelta en sus días del calendario.
+function relAlCalendario(n, idx, vals) {
+  const out = Array(n).fill(null);
+  idx.forEach((t, k) => { out[t] = vals[k]; });
+  return out;
+}
+
+// Mínimos cuadrados con intercepto. X: filas ya con el 1 adelante.
+function relInv(M) {
+  const n = M.length;
+  const A = M.map((f, i) => [...f, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    if (Math.abs(A[piv][c]) < 1e-12) return null;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    const div = A[c][c];
+    for (let k = 0; k < 2 * n; k++) A[c][k] /= div;
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = A[r][c];
+      if (f) for (let k = 0; k < 2 * n; k++) A[r][k] -= f * A[c][k];
+    }
+  }
+  return A.map((f) => f.slice(n));
+}
+function relOLS(X, y) {
+  const n = y.length;
+  if (!n) return null;
+  const p = X[0].length;
+  if (n <= p + 2) return null;
+  const A = Array.from({ length: p }, () => Array(p).fill(0));
+  const b = Array(p).fill(0);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < p; j++) {
+      b[j] += X[i][j] * y[i];
+      for (let k = 0; k < p; k++) A[j][k] += X[i][j] * X[i][k];
+    }
+  }
+  const inv = relInv(A);
+  if (!inv) return null;
+  const beta = inv.map((f) => f.reduce((s, v, k) => s + v * b[k], 0));
+  const resid = y.map((yi, i) => yi - X[i].reduce((s, v, k) => s + v * beta[k], 0));
+  const gl = n - p;
+  const s2 = resid.reduce((s, e) => s + e * e, 0) / gl;
+  const se = inv.map((f, j) => Math.sqrt(Math.max(0, f[j] * s2)));
+  return { beta, resid, se, gl, n };
+}
+
+// ── Calendario, semana, mitades ───────────────────────────────────────────
+
+function relSinSemana(cal, dow) {
+  const suma = Array(7).fill(0), cuenta = Array(7).fill(0);
+  cal.forEach((v, i) => { if (relFin(v)) { suma[dow[i]] += v; cuenta[dow[i]]++; } });
+  const m = suma.map((s, d) => (cuenta[d] ? s / cuenta[d] : 0));
+  return cal.map((v, i) => (relFin(v) ? v - m[dow[i]] : null));
+}
+function relZ(a) {
+  const m = relMedia(a), s = relDesvio(a) || 1;
+  return a.map((v) => (relFin(v) ? (v - m) / s : null));
+}
+// Copia con null fuera de la mitad h (0 = primera, 1 = segunda).
+function relMitad(a, h) {
+  const mid = Math.floor(a.length / 2);
+  return a.map((v, i) => ((h === 0 ? i < mid : i >= mid) ? v : null));
+}
+
+// ── La familia de pruebas ─────────────────────────────────────────────────
+
+function relFamilia() {
+  const pruebas = [];
+  return {
+    // efecto: el número que se informa; mitades: el mismo número en cada mitad
+    agregar(p, efecto, mitades, extra = {}) {
+      const t = { p: relFin(p) ? p : 1, efecto, mitades: mitades || [null, null], ...extra };
+      pruebas.push(t);
+      return t;
+    },
+    cerrar() {
+      const orden = pruebas.map((t, i) => ({ p: t.p, i })).sort((a, b) => a.p - b.p);
+      const m = orden.length;
+      let kMax = -1;
+      orden.forEach((o, k) => { if (o.p <= (REL_Q * (k + 1)) / m) kMax = k; });
+      const sobreviven = new Set(orden.slice(0, kMax + 1).map((o) => o.i));
+      pruebas.forEach((t, i) => {
+        t.sobrevive = sobreviven.has(i);
+        t.replica = relReplica(t.efecto, t.mitades);
+        t.estado = t.sobrevive && t.replica
+          ? "confirmado"
+          : t.p < REL_P_EXPLORA ? "exploratorio" : null;
+      });
+      return { total: m, confirmados: pruebas.filter((t) => t.estado === "confirmado").length };
+    },
+  };
+}
+function relReplica(efecto, mitades) {
+  if (!relFin(efecto) || efecto === 0) return false;
+  return mitades.every((m) =>
+    relFin(m) && Math.sign(m) === Math.sign(efecto) &&
+    Math.abs(m) >= REL_MITAD_MIN * Math.abs(efecto));
+}
+
+// ── Intensidad de cada día ────────────────────────────────────────────────
+//
+// La dirección neta esconde cuánto pasó: un día con pérdida grande y ganancia
+// grande y un día en que no pasó nada dan el mismo M2. La intensidad cuenta
+// las dos puntas en vez de restarlas. Se arma solo con lo que la persona
+// contestó, sin inventar escalas nuevas:
+//   C2 — cuántos de los diez ítems de pensamiento marcó, y con qué fuerza
+//   F2 — cuánto de lo que sintió fue atracción o rechazo, contra armonía
+//   M2 — los acontecimientos de las dos puntas sumados, en vez de restados
+const REL_ITEMS_C2 = [
+  "cAciertos", "cDestacaBueno", "cIdeasMejoraSelf", "cIdeasMejoraMundo", "cDestacaBelleza",
+  "cErrores", "cPreocupado", "cIdeasInferioridad", "cCriticaMundo", "cRencor",
+];
+function relIntensidades(registros) {
+  const c2 = [], f2 = [], m2 = [], sueno = [];
+  for (const r of registros) {
+    c2.push((REL_ITEMS_C2.reduce((s, k) => s + nivel(r[k]), 0) / 30) * 100);
+    const atr = pct(r.fAtr), arm = pct(r.fArm), avr = pct(r.fAvr);
+    const tot = atr + arm + avr;
+    f2.push(tot > 0 ? ((atr + avr) / tot) * 100 : null);
+    let m = 0;
+    for (const q of M2_PREGUNTAS) m += to100(valorPregunta(r, q)) * q.peso;
+    m2.push(m / (2 * M2_DIVISOR));
+    sueno.push(horasValidas(r.sueno));
+  }
+  return { c2, f2, m2, sueno };
+}
+
+// ── El análisis ───────────────────────────────────────────────────────────
+
+const REL_NOM = ["C1", "C2", "F1", "F2", "M1", "M2"];
+
+function calcularRelaciones(scores, fechas, registros) {
+  if (!scores || !fechas || fechas.length < 2) return { insuficiente: true };
+  const anotados = scores[0].filter(relFin).length;
+  if (anotados < REL_MIN_DIAS) return { insuficiente: true, anotados, minimo: REL_MIN_DIAS };
+
+  const cal = scores.slice(0, 6).map((s) => serieCalendario(s, fechas));
+  const n = cal[0].length;
+  const dow0 = new Date(fechas[0]).getDay();
+  const dow = Array.from({ length: n }, (_, i) => (dow0 + i) % 7);
+  const adj = cal.map((c) => relSinSemana(c, dow));
+  const z = adj.map(relZ);
+
+  const ints = registros ? relIntensidades(registros) : null;
+  const calInt = ints
+    ? { c2: serieCalendario(ints.c2, fechas), f2: serieCalendario(ints.f2, fechas),
+        m2: serieCalendario(ints.m2, fechas), sueno: serieCalendario(ints.sueno, fechas) }
+    : null;
+  const adjInt = calInt
+    ? { c2: relSinSemana(calInt.c2, dow), f2: relSinSemana(calInt.f2, dow), m2: relSinSemana(calInt.m2, dow) }
+    : null;
+
+  // Qué pasó cada día en lo material: "perdida", "ganancia", "compensado"
+  // (pasaron cosas de los dos signos y el neto dio cero) o "sin" (no pasó
+  // nada). Sale de la intensidad total, no del neto: con el neto solo, un día
+  // de ganancia y pérdida compensadas contaba como día tranquilo. Sin los
+  // registros originales no hay intensidad y se usa el neto.
+  const tipoDia = (t) => {
+    if (!relFin(cal[5][t])) return null;
+    if (cal[5][t] < -0.01) return "perdida";
+    if (cal[5][t] > 0.01) return "ganancia";
+    if (calInt && relFin(calInt.m2[t]) && calInt.m2[t] > 0.01) return "compensado";
+    return "sin";
+  };
+
+  const fam = relFamilia();
+  const out = { anotados, diasCalendario: n };
+
+  // ── 1. Matriz: los 15 pares, el mismo día ──
+  const pares = [];
+  for (let i = 0; i < 6; i++) {
+    for (let j = i + 1; j < 6; j++) {
+      const crudo = relCorrSerie(cal[i], cal[j]);
+      const aj = relCorrSerie(adj[i], adj[j]);
+      if (!relFin(aj.r) || aj.n < 20) continue;
+      const nef = relNEf(adj[i], adj[j], aj.n);
+      const mit = [0, 1].map((h) => relCorrSerie(relMitad(adj[i], h), relMitad(adj[j], h)).r);
+      const extra = { tipo: "matriz", i, j, rCrudo: crudo.r, nPares: aj.n, nEf: Math.round(nef) };
+      if (REL_COMPARTEN.has(`${i}-${j}`)) {
+        pares.push({ ...extra, efecto: aj.r, mitades: mit, p: relPR(aj.r, nef), estado: "estructural" });
+        continue;
+      }
+      pares.push(fam.agregar(relPR(aj.r, nef), aj.r, mit, extra));
+    }
+  }
+  out.matriz = pares;
+
+  // ── 2. Dirección: ¿lo de ayer en X ayuda a predecir Y hoy, más allá de Y ayer? ──
+  // Correlación parcial de X(t-1) con Y(t) descontando Y(t-1). Con un registro
+  // por día no se puede ordenar lo que pasa dentro del mismo día; esto mira
+  // lo único que sí se puede: si una variable anticipa a la otra al día
+  // siguiente.
+  const parcialRezago = (X, Y, mask) => {
+    const rows = [], yv = [], xv = [], idx = [];
+    for (let t = 1; t < n; t++) {
+      if (mask && !mask(t)) continue;
+      if (relFin(Y[t]) && relFin(Y[t - 1]) && relFin(X[t - 1])) {
+        rows.push([1, Y[t - 1]]); yv.push(Y[t]); xv.push(X[t - 1]); idx.push(t);
+      }
+    }
+    if (yv.length < 20) return { r: null, n: yv.length };
+    const ry = relOLS(rows, yv), rx = relOLS(rows, xv);
+    if (!ry || !rx) return { r: null, n: yv.length };
+    const f = relFactor(relAlCalendario(n, idx, ry.resid), relAlCalendario(n, idx, rx.resid), idx.length);
+    return { r: relCorr(rx.resid, ry.resid), n: yv.length, nEf: yv.length / f };
+  };
+  const mid = Math.floor(n / 2);
+  // Ocho direcciones elegidas de antemano. Se probó extenderlo a los 26
+  // sentidos posibles (v127): cada prueba sola está bien calibrada y encuentra
+  // lo plantado, pero al sumar 18 pruebas los historiales sin nada que
+  // muestran algo falso pasan de 1,6% a 3,3% (2.000 historiales), y con
+  // tendencias llegan a 5–9%. Antes de abrirlo hay que descontar la
+  // tendencia en esta prueba.
+  const PARES_DIR = [[1, 3], [0, 4], [5, 3], [2, 3]]; // C2↔F2, C1↔M1, M2↔F2, F1↔F2
+  out.direccion = PARES_DIR.map(([a, b]) => {
+    const lados = [[a, b], [b, a]].map(([x, y]) => {
+      const full = parcialRezago(adj[x], adj[y]);
+      const mit = [
+        parcialRezago(adj[x], adj[y], (t) => t < mid).r,
+        parcialRezago(adj[x], adj[y], (t) => t >= mid).r,
+      ];
+      return fam.agregar(relFin(full.r) ? relPR(full.r, full.nEf) : 1, full.r, mit,
+        { tipo: "direccion", x, y, n: full.n });
+    });
+    return { a, b, ab: lados[0], ba: lados[1] };
+  });
+
+  // ── 3. C2 ↔ F2 en detalle: pensamiento y sentimiento ──
+  {
+    // La parcial de C2–F2 (¿sigue estando si se descuentan las otras cuatro
+    // variables?) se calcula en el paso 10, igual que la de cualquier otro
+    // par: antes tenía una prueba propia dentro de la familia principal.
+    const parcial = null;
+    // Desacoples: días en que lo que pensaste y lo que sentiste fueron para
+    // lados opuestos, los dos con fuerza. ¿Pasan más cuando te pasa algo?
+    let desac = 0, total = 0, desacEv = 0, totEv = 0, desacNo = 0, totNo = 0;
+    for (let t = 0; t < n; t++) {
+      if (!relFin(z[1][t]) || !relFin(z[3][t])) continue;
+      total++;
+      const d = Math.sign(z[1][t]) !== Math.sign(z[3][t]) &&
+        Math.abs(z[1][t]) > 0.5 && Math.abs(z[3][t]) > 0.5;
+      if (d) desac++;
+      const td = tipoDia(t);
+      if (td !== null) {
+        if (td !== "sin") { totEv++; if (d) desacEv++; }
+        else { totNo++; if (d) desacNo++; }
+      }
+    }
+    let pruebaDesac = null;
+    if (totEv >= 10 && totNo >= 10) {
+      const p1 = desacEv / totEv, p2 = desacNo / totNo;
+      const pp = (desacEv + desacNo) / (totEv + totNo);
+      const fd = relFactor(z[1], z[3], total);
+      const se = Math.sqrt(pp * (1 - pp) * (fd / totEv + fd / totNo));
+      const zz = se > 0 ? (p1 - p2) / se : 0;
+      pruebaDesac = fam.agregar(relPZ(zz), p1 - p2, [null, null],
+        { tipo: "desacople", pEv: p1, pNo: p2 });
+    }
+    out.c2f2 = {
+      mismoDia: pares.find((t) => t.i === 1 && t.j === 3) || null,
+      parcial,
+      desacoples: { n: desac, de: total, enEventos: totEv ? desacEv / totEv : null,
+        sinEventos: totNo ? desacNo / totNo : null, prueba: pruebaDesac },
+    };
+  }
+
+  // ── 4. Intensidad contra intensidad ──
+  out.intensidad = [];
+  if (adjInt) {
+    const ejes = [["m2", "f2"], ["m2", "c2"], ["c2", "f2"]];
+    for (const [a, b] of ejes) {
+      const { r, n: np } = relCorrSerie(adjInt[a], adjInt[b]);
+      if (!relFin(r) || np < 20) continue;
+      const nef = relNEf(adjInt[a], adjInt[b], np);
+      const mit = [0, 1].map((h) => relCorrSerie(relMitad(adjInt[a], h), relMitad(adjInt[b], h)).r);
+      out.intensidad.push(fam.agregar(relPR(r, nef), r, mit, { tipo: "intensidad", a, b, n: np }));
+    }
+    // Días en que M2 dio cero pero pasaron cosas que se compensaron.
+    let ceroNeto = 0, ceroConEventos = 0;
+    for (let t = 0; t < n; t++) {
+      if (!relFin(cal[5][t]) || !relFin(calInt.m2[t])) continue;
+      if (Math.abs(cal[5][t]) < 0.01) { ceroNeto++; if (calInt.m2[t] > 0.01) ceroConEventos++; }
+    }
+    out.m2Compensado = { ceroNeto, ceroConEventos };
+  }
+
+  // ── 5. Relaciones no lineales ──
+  // ¿Algo que es bueno hasta cierto punto y malo a partir de otro? Una
+  // correlación da casi cero con una forma así aunque la relación sea fuerte.
+  // Se ajusta Y = a + b·x + c·x² y se prueba c. Para mostrar, los promedios
+  // de Y en los tercios bajo, medio y alto de X.
+  out.noLineal = [];
+  const NOLIN = [
+    ["M1", cal[4], adj[1], "C2"],
+    ["M1", cal[4], adj[3], "F2"],
+    ["F1", cal[2], adj[5], "M2"],
+  ];
+  if (calInt) NOLIN.push(["sueno", calInt.sueno, adj[1], "C2"], ["sueno", calInt.sueno, adj[3], "F2"]);
+  for (const [nx, X, Y, ny] of NOLIN) {
+    const ajustar = (mask) => {
+      const xs = [], ys = [], idx = [];
+      for (let t = 0; t < n; t++) {
+        if (mask && !mask(t)) continue;
+        if (relFin(X[t]) && relFin(Y[t])) { xs.push(X[t]); ys.push(Y[t]); idx.push(t); }
+      }
+      if (xs.length < 30) return null;
+      const mx = relMedia(xs), sx = relDesvio(xs) || 1;
+      const u = xs.map((v) => (v - mx) / sx);
+      const o = relOLS(u.map((v) => [1, v, v * v]), ys);
+      if (!o) return null;
+      const f = relFactor(relAlCalendario(n, idx, o.resid), relAlCalendario(n, idx, u.map((v) => v * v)), idx.length);
+      return { c: o.beta[2], b: o.beta[1], t: o.beta[2] / (o.se[2] || Infinity) / Math.sqrt(f),
+        gl: Math.max(3, o.gl / f), xs, ys, mx, sx };
+    };
+    const full = ajustar();
+    if (!full) continue;
+    const mit = [ajustar((t) => t < mid), ajustar((t) => t >= mid)].map((m) => (m ? m.c : null));
+    // tercios para mostrar
+    const orden = full.xs.map((x, k) => [x, full.ys[k]]).sort((p, q) => p[0] - q[0]);
+    const tercio = (k) => relMedia(orden.slice(Math.floor((k * orden.length) / 3),
+      Math.floor(((k + 1) * orden.length) / 3)).map((p) => p[1]));
+    const tercios = [tercio(0), tercio(1), tercio(2)];
+    // Tamaño de la curva en algo que se entiende: cuánto se aparta el tercio
+    // del medio del promedio de los dos extremos, en desvíos de Y. El
+    // coeficiente c solo no dice si la curva se nota.
+    const sdY = relDesvio(full.ys) || 1;
+    const magnitud = (tercios[1] - (tercios[0] + tercios[2]) / 2) / sdY;
+    // forma: ∩ o U si el vértice cae adentro del rango central de los datos
+    const vert = full.c !== 0 ? -full.b / (2 * full.c) : Infinity; // en unidades estándar
+    const forma = Math.abs(vert) < 1.28 ? (full.c < 0 ? "∩" : "U") : "curva";
+    out.noLineal.push(fam.agregar(relPT(full.t, full.gl), full.c, mit,
+      { tipo: "nolineal", x: nx, y: ny, tercios, forma, magnitud, n: full.xs.length }));
+  }
+
+  // ── 6. Acumulación: después de varios días de expansión, ¿viene contracción? ──
+  // Se miran los días 2 a 4 después de terminada la racha, no el 1: el día
+  // siguiente a una racha de días altos es por definición más bajo, y medirlo
+  // inventaría una "contracción" en cualquier serie.
+  // Todas las variables menos M2 (casi siempre en cero, no hace rachas), en
+  // sus dos polos: después de varios días de actividad, ¿viene descanso?
+  // Después de varios de atracción, ¿rechazo? La prueba es de un solo lado,
+  // la compensación: que después de la racha se quede alto no es un hallazgo,
+  // es la memoria de la serie, y contarlo como uno aflojaría la corrección
+  // por muchas pruebas para todo lo demás.
+  out.acumulacion = [];
+  for (const v of [0, 1, 2, 3, 4]) {
+    for (const signo of [1, -1]) {
+      const zf = z[v].map((x) => (relFin(x) ? signo * x : x));
+      const rachas = [];
+      let ini = null;
+      for (let t = 0; t <= n; t++) {
+        const alto = t < n && relFin(zf[t]) && zf[t] > 0.5;
+        if (alto && ini === null) ini = t;
+        if (!alto && ini !== null) { rachas.push([ini, t - 1]); ini = null; }
+      }
+      const despues = [], dMit = [[], []];
+      for (const [a, b] of rachas) {
+        if (b - a + 1 < 3) continue;
+        const vals = [b + 2, b + 3, b + 4].filter((t) => t < n && relFin(zf[t])).map((t) => zf[t]);
+        if (!vals.length) continue;
+        const m = relMedia(vals);
+        despues.push(m);
+        dMit[b < mid ? 0 : 1].push(m);
+      }
+      // Con menos de 8 rachas la prueba no tiene con qué ver nada.
+      if (despues.length < 8) {
+        out.acumulacion.push({ tipo: "racha", v, signo, k: 3, nRachas: despues.length, insuficiente: true });
+        continue;
+      }
+      const m = relMedia(despues), sd = relDesvio(despues) || 1;
+      const tt = m / (sd / Math.sqrt(despues.length));
+      const p2 = relPT(tt, despues.length - 1);
+      const p1 = tt < 0 ? p2 / 2 : 1 - p2 / 2;
+      out.acumulacion.push(fam.agregar(p1, m,
+        dMit.map((d) => (d.length >= 3 ? relMedia(d) : null)),
+        { tipo: "racha", v, signo, k: 3, nRachas: despues.length }));
+    }
+  }
+
+  // ── 7. Recuperación: después de una pérdida, ¿qué vuelve antes, lo que
+  //       pensás o lo que sentís? ──
+  {
+    const eventos = [];
+    let ultimo = -99;
+    for (let t = 7; t < n - 7; t++) {
+      if (!relFin(cal[5][t]) || cal[5][t] >= -0.01) continue;
+      if (t - ultimo < 8) continue; // la semana siguiente a una pérdida no abre otra
+      ultimo = t;
+      eventos.push(t);
+    }
+    const recupera = (v, t) => {
+      const base = relMedia(z[v].slice(t - 7, t));
+      if (base === null || !relFin(z[v][t])) return null;
+      if (z[v][t] > base - 0.25) return { cayo: false };
+      // Tres salidas distintas: volvió (se sabe qué día), no volvió en una
+      // semana que sí se anotó, o no se sabe. Antes las dos últimas eran la
+      // misma, y una semana sin anotar contaba como "tardó más de 7 días":
+      // con los datos de una variable borrados, la otra "se recuperaba antes"
+      // 10 de 10 veces. Tampoco se sabe si en el medio hubo otra pérdida: ahí
+      // se deja de mirar.
+      let vistos = 0;
+      for (let d = 1; d <= 7; d++) {
+        if (relFin(cal[5][t + d]) && cal[5][t + d] < -0.01) return null;
+        if (!relFin(z[v][t + d])) continue;
+        vistos++;
+        if (z[v][t + d] >= base - 0.25) return { cayo: true, dias: d };
+      }
+      return vistos >= 5 ? { cayo: true, dias: 8 } : null;
+    };
+    const detalle = [];
+    for (const t of eventos) {
+      const c = recupera(1, t), f = recupera(3, t);
+      if (c && f) detalle.push({ t, c, f });
+    }
+    const ambos = detalle.filter((d) => d.c.cayo && d.f.cayo);
+    let antesC = 0, antesF = 0, empate = 0;
+    const mitC = [[0, 0], [0, 0]];
+    for (const d of ambos) {
+      const h = d.t < mid ? 0 : 1;
+      if (d.c.dias < d.f.dias) { antesC++; mitC[h][0]++; }
+      else if (d.f.dias < d.c.dias) { antesF++; mitC[h][1]++; }
+      else empate++;
+    }
+    const nDec = antesC + antesF;
+    const rec = {
+      perdidas: eventos.length,
+      cayoPensamiento: detalle.filter((d) => d.c.cayo).length,
+      cayoSentimiento: detalle.filter((d) => d.f.cayo).length,
+      ambos: ambos.length, antesPensamiento: antesC, antesSentimiento: antesF, empate,
+      diasPensamiento: relMedia(ambos.map((d) => d.c.dias)),
+      diasSentimiento: relMedia(ambos.map((d) => d.f.dias)),
+    };
+    if (nDec >= 6) {
+      // efecto: proporción que recupera antes el pensamiento, menos la mitad
+      const efecto = antesC / nDec - 0.5;
+      const mit = mitC.map(([a, b]) => (a + b >= 3 ? a / (a + b) - 0.5 : null));
+      rec.prueba = fam.agregar(relPBinom(antesC, nDec), efecto, mit, { tipo: "recuperacion" });
+    }
+    out.recuperacion = rec;
+  }
+
+  // ── 8. Relaciones condicionadas ──
+  // ¿Una relación cambia según otra variable? No se usan los ocho estados para
+  // partir los días: se arman con estas mismas variables, y una relación "que
+  // depende del estado" podría ser la definición del estado leída al revés.
+  out.condicional = [];
+  {
+    // 8a. ¿La expansión se traduce en actividad igual sin importar hacia dónde
+    //     mira la conciencia? M1 = a + b·F1 + c·C1 + d·(F1·C1)
+    const inter = (mask) => {
+      const X = [], y = [], idx = [];
+      for (let t = 0; t < n; t++) {
+        if (mask && !mask(t)) continue;
+        if ([0, 2, 4].every((v) => relFin(z[v][t]))) {
+          X.push([1, z[2][t], z[0][t], z[2][t] * z[0][t]]);
+          y.push(z[4][t]); idx.push(t);
+        }
+      }
+      const o = relOLS(X, y);
+      if (!o) return null;
+      const f = relFactor(relAlCalendario(n, idx, o.resid), relAlCalendario(n, idx, X.map((r) => r[3])), idx.length);
+      return { d: o.beta[3], t: o.beta[3] / (o.se[3] || Infinity) / Math.sqrt(f), gl: Math.max(3, o.gl / f), n: o.n };
+    };
+    const f = inter();
+    if (f) {
+      out.condicional.push(fam.agregar(relPT(f.t, f.gl), f.d,
+        [inter((t) => t < mid), inter((t) => t >= mid)].map((m) => (m ? m.d : null)),
+        { tipo: "interaccion", nombre: "F1xC1->M1", n: f.n }));
+    }
+
+    // 8b-d. Una correlación en dos grupos de días, comparadas por Fisher.
+    const compara = (nombre, a, b, enA) => {
+      const r = (mask) => {
+        const xa = [], ya = [], xb = [], yb = [];
+        for (let t = 0; t < n; t++) {
+          if (mask && !mask(t)) continue;
+          if (!relFin(adj[a][t]) || !relFin(adj[b][t])) continue;
+          const g = enA(t);
+          if (g === true) { xa.push(adj[a][t]); ya.push(adj[b][t]); }
+          else if (g === false) { xb.push(adj[a][t]); yb.push(adj[b][t]); }
+        }
+        return { ra: relCorr(xa, ya), na: xa.length, rb: relCorr(xb, yb), nb: xb.length };
+      };
+      const full = r();
+      if (!relFin(full.ra) || !relFin(full.rb) || full.na < 15 || full.nb < 15) return;
+      const fz = (v) => Math.atanh(Math.max(-0.999, Math.min(0.999, v)));
+      const fc = relFactor(adj[a], adj[b], full.na + full.nb);
+      const ea = Math.max(4, full.na / fc), eb = Math.max(4, full.nb / fc);
+      const zz = (fz(full.ra) - fz(full.rb)) / Math.sqrt(1 / (ea - 3) + 1 / (eb - 3));
+      const mit = [r((t) => t < mid), r((t) => t >= mid)]
+        .map((m) => (relFin(m.ra) && relFin(m.rb) && m.na >= 8 && m.nb >= 8 ? m.ra - m.rb : null));
+      out.condicional.push(fam.agregar(relPZ(zz), full.ra - full.rb, mit,
+        { tipo: "condicional", nombre, a, b, ra: full.ra, rb: full.rb, na: full.na, nb: full.nb }));
+    };
+    const hayEvento = (t) => { const td = tipoDia(t); return td === null ? null : td !== "sin"; };
+    const haciaMundo = (t) => (relFin(adj[0][t]) ? adj[0][t] > 0 : null);
+    const sentirBien = (t) => (relFin(adj[3][t]) ? adj[3][t] > 0 : null);
+    compara("C2F2|evento", 1, 3, hayEvento);
+    compara("C2F2|C1", 1, 3, haciaMundo);
+    compara("F1M1|F2", 2, 4, sentirBien);
+  }
+
+  // ── 9. El triángulo: lo que acontece, cómo lo pensás, cómo lo sentís ──
+  {
+    const grupos = { perdida: [], ganancia: [], compensado: [], sin: [] };
+    for (let t = 0; t < n; t++) {
+      const g = tipoDia(t);
+      if (g) grupos[g].push(t);
+    }
+    const media = (v, ts) => relMedia(ts.map((t) => z[v][t]));
+    const nTot = z[1].filter(relFin).length;
+    const factorTri = {};
+    for (const v of [1, 2, 3, 4]) factorTri[v] = relFactor(z[v], z[v], nTot);
+    const base = { c2: media(1, grupos.sin), f2: media(3, grupos.sin) };
+    const welch = (v, g, mask) => {
+      const A = grupos[g].filter((t) => (!mask || mask(t)) && relFin(z[v][t])).map((t) => z[v][t]);
+      const B = grupos.sin.filter((t) => (!mask || mask(t)) && relFin(z[v][t])).map((t) => z[v][t]);
+      if (A.length < 5 || B.length < 5) return null;
+      const ma = relMedia(A), mb = relMedia(B);
+      const va = relDesvio(A) ** 2, vb = relDesvio(B) ** 2;
+      const f = factorTri[v];
+      const na = Math.max(3, A.length / f), nb = Math.max(3, B.length / f);
+      const se = Math.sqrt(va / na + vb / nb) || Infinity;
+      const gl = (va / na + vb / nb) ** 2 /
+        ((va / na) ** 2 / (na - 1) + (vb / nb) ** 2 / (nb - 1));
+      return { d: ma - mb, t: (ma - mb) / se, gl, n: A.length };
+    };
+    const tri = { n: { perdida: grupos.perdida.length, ganancia: grupos.ganancia.length,
+      compensado: grupos.compensado.length, sin: grupos.sin.length }, efectos: [] };
+    for (const g of ["perdida", "ganancia"]) {
+      // C1 no entra: comparte preguntas con M2 y su reacción estaría armada
+      // en parte por la fórmula.
+      for (const [v, nom] of [[1, "C2"], [3, "F2"], [2, "F1"], [4, "M1"]]) {
+        const full = welch(v, g);
+        if (!full) continue;
+        const mit = [welch(v, g, (t) => t < mid), welch(v, g, (t) => t >= mid)].map((m) => (m ? m.d : null));
+        tri.efectos.push(fam.agregar(relPT(full.t, full.gl), full.d, mit,
+          { tipo: "triangulo", grupo: g, v: nom, n: full.n }));
+      }
+      // ¿Ante este acontecimiento se mueve más el sentimiento que el
+      // pensamiento? Por día: cuánto se corrió F2 de lo habitual menos cuánto
+      // se corrió C2. Positivo: se mueve más lo que sentís.
+      const dif = (mask) => grupos[g]
+        .filter((t) => (!mask || mask(t)) && relFin(z[1][t]) && relFin(z[3][t]))
+        .map((t) => Math.abs(z[3][t] - base.f2) - Math.abs(z[1][t] - base.c2));
+      const d = dif();
+      if (d.length >= 8) {
+        const m = relMedia(d), s = relDesvio(d) || 1;
+        const ne = Math.max(3, d.length / Math.max(factorTri[1], factorTri[3]));
+        const mit = [dif((t) => t < mid), dif((t) => t >= mid)].map((a) => (a.length >= 4 ? relMedia(a) : null));
+        tri.efectos.push(fam.agregar(relPT(m / (s / Math.sqrt(ne)), ne - 1), m, mit,
+          { tipo: "quienMas", grupo: g, n: d.length }));
+      }
+    }
+    out.triangulo = tri;
+  }
+
+  out.familia = fam.cerrar();
+
+  // ── 10. ¿Cada par confirmado sigue estando si se descuentan las otras
+  //        cuatro variables? Si no, probablemente lo explica otra relación.
+  //        Se prueba solo lo que la familia principal confirmó, en una familia
+  //        aparte: no le resta evidencia a las 41 pruebas de arriba.
+  {
+    const fam2 = relFamilia();
+    for (const t of pares) {
+      if (t.estado !== "confirmado") continue;
+      const i = t.i, j = t.j, ctrl = [0, 1, 2, 3, 4, 5].filter((v) => v !== i && v !== j);
+      const filas = [], yi = [], yj = [], idx = [];
+      for (let k = 0; k < n; k++) {
+        if (![i, j, ...ctrl].every((v) => relFin(adj[v][k]))) continue;
+        filas.push([1, ...ctrl.map((v) => adj[v][k])]);
+        yi.push(adj[i][k]); yj.push(adj[j][k]); idx.push(k);
+      }
+      const oi = relOLS(filas, yi), oj = relOLS(filas, yj);
+      if (!oi || !oj) continue;
+      const ri = Array(n).fill(null), rj = Array(n).fill(null);
+      idx.forEach((k, q) => { ri[k] = oi.resid[q]; rj[k] = oj.resid[q]; });
+      const r = relCorr(oi.resid, oj.resid);
+      const nef = relNEf(ri, rj, idx.length);
+      const mit = [0, 1].map((h) => relCorrSerie(relMitad(ri, h), relMitad(rj, h)).r);
+      t.parcial = fam2.agregar(relPR(r, Math.max(6, nef - ctrl.length)), r, mit, { tipo: "parcialPar", i, j });
+    }
+    fam2.cerrar();
+    if (out.c2f2 && out.c2f2.mismoDia) out.c2f2.parcial = out.c2f2.mismoDia.parcial || null;
+  }
+  return out;
+}
+
 function correrAnalisisPro() {
   const registros = obtenerRegistrosDiariosFiltrados();
   registros.sort((a, b) => new Date(a.ts) - new Date(b.ts));
@@ -8015,6 +8863,14 @@ function correrAnalisisPro() {
   // Diario: se analiza local, con umbrales propios por cada hallazgo
   const diario = calcularDiario(registros, scores, fechas);
 
+  // Relaciones entre variables: cómo se relacionan, no solo cuándo se repiten
+  let relaciones = null;
+  try {
+    relaciones = calcularRelaciones(scores, fechas, registros);
+  } catch (e) {
+    try { console.debug("[ciclos] calcularRelaciones: " + (e && e.message)); } catch {}
+  }
+
   // Aviso si el registro viene con muy poca variación
   const bajaVariacion = detectarBajaVariacion(scores, n, coherencia);
 
@@ -8040,6 +8896,7 @@ function correrAnalisisPro() {
     vocabulario,
     tensiones,
     diario,
+    relaciones,
     bajaVariacion,
     plantillas,
     fechas: fechas.map((f) => formatDate(f)),
@@ -8048,6 +8905,238 @@ function correrAnalisisPro() {
   // Guardar cache
   proSetCache({ huella, lastTs, n, resultado });
   mostrarResultadosPro(resultado);
+}
+
+// Sección "relaciones entre variables" del análisis pro. En palabras: el
+// coeficiente queda chico al costado para quien lo quiera. C2↔F2 va primero
+// y aparte porque es la relación central del marco: lo que acontece, cómo se
+// piensa y cómo se siente.
+// Qué tamaño tiene que tener algo confirmado para que se diga. Un solo
+// criterio por tipo de medida, el mismo para todas las variables: antes
+// pensamiento–sentimiento se mostraba desde 0,30 y el resto desde 0,40, y un
+// par más fuerte quedaba oculto mientras uno más débil aparecía.
+const REL_VER_R = 0.4;       // correlación del mismo día
+const REL_VER_LAG = 0.3;     // de un día al siguiente
+const REL_VER_D = 0.5;       // diferencia ante pérdidas o ganancias, en desvíos
+const REL_VER_DIF = 0.2;     // diferencia entre dos correlaciones
+const REL_VER_OCULTA = 0.15; // sin descontar la semana casi no se veía
+const REL_VER_CURVA = 0.5;   // el punto medio contra los dos extremos, en desvíos
+const REL_VER_RACHA = 0.3;   // promedio de los tres días después de una racha, en desvíos
+const REL_VER_REC = 0.2;     // recuperación: 7 de cada 10 veces para el mismo lado
+const REL_VER_INTER = 0.2;   // cuánto cambia una pendiente por desvío de la otra variable
+const REL_VER_DESAC = 0.15;  // diferencia entre dos proporciones de días
+
+// Grupos de variables que van todas juntas de a pares: un solo hallazgo, no
+// tres o seis. Se arman todos los grupos posibles con los pares que quedan,
+// se elige el más fuerte, se sacan sus pares y se vuelve a empezar. Antes se
+// tomaba el primer triángulo en orden numérico, y con dos triángulos que
+// compartían un par podía quedar agrupado el débil y suelto el fuerte.
+function relGrupos(pares) {
+  const clave = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  const libres = new Map(pares.map((t) => [clave(t.i, t.j), t]));
+  const grupos = [];
+  for (;;) {
+    const cands = [];
+    for (let m = 7; m < 64; m++) {
+      const vs = [0, 1, 2, 3, 4, 5].filter((v) => m & (1 << v));
+      if (vs.length < 3) continue;
+      const ts = [];
+      let completo = true;
+      for (let x = 0; x < vs.length && completo; x++) {
+        for (let y = x + 1; y < vs.length; y++) {
+          const t = libres.get(clave(vs[x], vs[y]));
+          if (!t) { completo = false; break; }
+          ts.push(t);
+        }
+      }
+      if (!completo) continue;
+      // Hacia qué polo va cada variable cuando la primera va hacia el suyo;
+      // y todos los pares tienen que ser coherentes con eso.
+      const s = vs.map((v, k) => (k === 0 ? 1 : Math.sign(libres.get(clave(vs[0], v)).efecto)));
+      if (!ts.every((t) => Math.sign(t.efecto) === s[vs.indexOf(t.i)] * s[vs.indexOf(t.j)])) continue;
+      cands.push({ vs, s, ts, fuerza: ts.reduce((a, t) => a + Math.abs(t.efecto), 0) / ts.length });
+    }
+    // Solo los que no entran enteros en otro más grande.
+    const maximos = cands.filter((c) =>
+      !cands.some((d) => d.vs.length > c.vs.length && c.vs.every((v) => d.vs.includes(v))));
+    if (!maximos.length) break;
+    maximos.sort((a, b) => b.fuerza - a.fuerza || b.vs.length - a.vs.length);
+    grupos.push(maximos[0]);
+    for (const t of maximos[0].ts) libres.delete(clave(t.i, t.j));
+  }
+  return { grupos, sueltos: [...libres.values()] };
+}
+
+// Calcular todo, mostrar solo lo relevante. El motor corre todas sus pruebas
+// y guarda todo en resultado.relaciones; acá se elige qué vale la pena decir.
+// Algo se muestra si pasó la prueba (confirmado, nunca exploratorio) y tiene
+// un tamaño que importa. Cada hallazgo se decide por su cuenta: ninguno
+// depende de que aparezca otro, y el texto sale del signo que se midió, no
+// del que se esperaba. Lo que no aparece, lo que faltan datos para ver, o lo
+// que salió chico, no se dice.
+function renderRelaciones(r, P, NV) {
+  const R = r.relaciones;
+  const T2 = P.rel;
+  const lang = idioma === "en" ? "en" : "es";
+  // En inglés los polos que usa el resto del programa van sin artículo
+  // ("toward world"); en una frase entera necesitan el suyo.
+  const REL_POL_EN = [
+    ["the world", "the self"], ["the positive", "the negative"], ["expansion", "concentration"],
+    ["attraction", "rejection"], ["activity", "rest"], ["gain", "loss"],
+  ];
+  const pol = lang === "en" ? REL_POL_EN : POLOS_ART.es;
+  const intro = (txt) => `<div class="pro-item" style="font-size:0.72rem;color:var(--dim)">${txt}</div>`;
+  const tag = (txt) => `<br><span class="pro-lag-tag">${txt}</span>`;
+  const firme = (t) => !!t && t.estado === "confirmado" && relFin(t.efecto);
+  const linea = (txt, num) =>
+    `<div class="pro-item"><span class="pro-lag-desc">${txt}</span>${num ? tag(num) : ""}</div>`;
+  const titulo = (txt) => `<div class="pro-item" style="border-left:none;padding-left:0"><strong>${txt}</strong></div>`;
+  const rTxt = (v) => `r = ${v.toFixed(2)}`;
+  const tieneLags = r.crossCorrs && r.crossCorrs.length > 0;
+
+  let cuerpo = "";
+  if (!R || R.insuficiente) {
+    if (R && R.anotados) cuerpo += intro(T2.insuficiente(R.anotados, R.minimo));
+  } else {
+    const conds = R.condicional || [];
+    const condVale = (t) => firme(t) && relFin(t.ra) && relFin(t.rb) && Math.abs(t.ra - t.rb) >= REL_VER_DIF;
+    const dosR = (t) => `${t.ra.toFixed(2)} / ${t.rb.toFixed(2)}`;
+
+    // ── Lo que pensás y lo que sentís ──
+    // Va primero porque es la pregunta central del método; el criterio para
+    // mostrarla es el de cualquier otro par.
+    let b1 = "";
+    const md = (R.matriz || []).find((t) => t.i === 1 && t.j === 3);
+    const ev = conds.find((x) => x.nombre === "C2F2|evento");
+    if (firme(md) && Math.abs(md.efecto) >= REL_VER_R) {
+      let txt = (md.efecto > 0 ? T2.c2f2MismoDia : T2.c2f2MismoDiaNeg)(T2.fuerza(md.efecto)) + ` ${T2.c2f2Estable}`;
+      if (condVale(ev)) txt += ` ${T2.c2f2Evento(ev.ra, ev.rb)}`;
+      b1 += linea(txt, rTxt(md.efecto));
+    } else if (condVale(ev)) {
+      // Pueden ir juntos solo cuando pasa algo y no en el conjunto: se dice
+      // igual, aunque no haya relación general que mostrar.
+      b1 += linea(T2.condicional("C2F2|evento", ev.ra, ev.rb), dosR(ev));
+    }
+    if (b1) cuerpo += titulo(T2.c2f2Titulo) + b1;
+
+    // ── Relaciones del mismo día ──
+    const pares = (R.matriz || []).filter((t) => firme(t) && Math.abs(t.efecto) >= REL_VER_R);
+    const { grupos, sueltos } = relGrupos(pares);
+    let b2 = "";
+    for (const g of grupos) {
+      const rs = g.ts.map((t) => Math.abs(t.efecto));
+      b2 += linea(T2.grupo(g.vs.map((v, k) => pol[v][g.s[k] > 0 ? 0 : 1])),
+        `${g.vs.map((v) => REL_NOM[v]).join("–")} · r = ${Math.min(...rs).toFixed(2)}–${Math.max(...rs).toFixed(2)}`);
+    }
+    for (const t of sueltos.sort((x, y) => Math.abs(y.efecto) - Math.abs(x.efecto))) {
+      if (t.i === 1 && t.j === 3) continue; // tiene su línea arriba
+      let txt = T2.linea(pol[t.i][0], pol[t.j][t.efecto > 0 ? 0 : 1]);
+      if (relFin(t.rCrudo) && Math.abs(t.rCrudo) < REL_VER_OCULTA) txt += ` ${T2.oculta}`;
+      b2 += linea(txt, `${REL_NOM[t.i]}–${REL_NOM[t.j]} · ${rTxt(t.efecto)}`);
+    }
+    if (b2) cuerpo += titulo(b1 ? T2.otrasTitulo : T2.mismoDiaTitulo) + b2;
+
+    // ── Ante una pérdida o una ganancia ──
+    // Una sola frase para las cuatro variables y los dos signos: una pérdida
+    // puede venir con pensamientos más positivos, y eso también se dice.
+    let b3 = "";
+    const tri = (R.triangulo && R.triangulo.efectos) || [];
+    const nDe = (g) => (R.triangulo && R.triangulo.n ? R.triangulo.n[g] : 0);
+    const nomEv = (g) => (g === "perdida" ? T2.perdida : T2.ganancia);
+    const reacs = tri.filter((x) => x.tipo === "triangulo" && firme(x) && Math.abs(x.efecto) >= REL_VER_D)
+      .sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
+    for (const t of reacs) {
+      const vi = REL_NOM.indexOf(t.v);
+      if (vi < 0) continue;
+      b3 += linea(T2.reaccion(nomEv(t.grupo), pol[vi][t.efecto > 0 ? 0 : 1]),
+        `${t.v} · ${T2.diasCon(nDe(t.grupo), nomEv(t.grupo))}`);
+    }
+    for (const q of tri.filter((x) => x.tipo === "quienMas" && firme(x) && Math.abs(x.efecto) >= REL_VER_D)) {
+      b3 += linea((q.efecto > 0 ? T2.quienMasSiente : T2.quienMasPiensa)(nomEv(q.grupo)));
+    }
+    const rec = R.recuperacion;
+    if (rec && firme(rec.prueba) && Math.abs(rec.prueba.efecto) >= REL_VER_REC) {
+      b3 += linea(rec.prueba.efecto > 0 ? T2.recuperaPiensa : T2.recuperaSiente);
+    }
+    if (b3) cuerpo += titulo(T2.eventosTitulo) + b3;
+
+    // ── De un día al siguiente ──
+    const dirs = [];
+    for (const d of R.direccion || []) {
+      for (const t of [d.ab, d.ba]) if (firme(t) && Math.abs(t.efecto) >= REL_VER_LAG) dirs.push(t);
+    }
+    dirs.sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
+    if (dirs.length) {
+      cuerpo += titulo(T2.dirTitulo);
+      for (const t of dirs) {
+        cuerpo += linea(T2.dirLinea(pol[t.x][0], pol[t.y][t.efecto > 0 ? 0 : 1]),
+          `${REL_NOM[t.x]} → ${REL_NOM[t.y]} · ${rTxt(t.efecto)}`);
+      }
+    }
+
+    // ── Más allá de la correlación ──
+    let b4 = "";
+    for (const t of (R.intensidad || []).filter((t) => firme(t) && Math.abs(t.efecto) >= REL_VER_R)) {
+      b4 += linea(T2.intensidad(T2.intA[t.a], T2.intB[t.b], t.efecto), rTxt(t.efecto));
+    }
+    for (const t of conds) {
+      if (t.nombre === "C2F2|evento") continue; // va con lo que pensás y lo que sentís
+      if (t.tipo === "interaccion") {
+        if (firme(t) && Math.abs(t.efecto) >= REL_VER_INTER) b4 += linea(T2.interaccion(t.efecto));
+        continue;
+      }
+      if (!condVale(t)) continue;
+      const txt = T2.condicional(t.nombre, t.ra, t.rb);
+      if (txt) b4 += linea(txt, dosR(t));
+    }
+    const des = R.c2f2 && R.c2f2.desacoples && R.c2f2.desacoples.prueba;
+    if (firme(des) && Math.abs(des.efecto) >= REL_VER_DESAC) {
+      b4 += linea(T2.desacople(des.pEv, des.pNo),
+        `${Math.round(des.pEv * 100)}% / ${Math.round(des.pNo * 100)}%`);
+    }
+    // Curvas: solo las que tienen el pico o el valle adentro de los datos, y
+    // con una diferencia que se note entre el medio y los extremos.
+    const POLO_Y = { C2: 1, F2: 3, M2: 5 };
+    for (const t of (R.noLineal || []).filter(firme)) {
+      if (t.forma !== "∩" && t.forma !== "U") continue;
+      if (!relFin(t.magnitud) || Math.abs(t.magnitud) < REL_VER_CURVA) continue;
+      const vy = POLO_Y[t.y];
+      if (vy === undefined) continue;
+      b4 += linea(T2.noLineal(t.x, pol[vy][t.magnitud > 0 ? 0 : 1]));
+    }
+    for (const t of (R.acumulacion || []).filter((x) => firme(x) && relFin(x.v) && x.efecto <= -REL_VER_RACHA)) {
+      const [pA, pB] = t.signo > 0 ? [pol[t.v][0], pol[t.v][1]] : [pol[t.v][1], pol[t.v][0]];
+      b4 += linea(T2.rachaSi(pA, pB), `${REL_NOM[t.v]} · ${t.nRachas} ${T2.rachas}`);
+    }
+    if (b4) cuerpo += titulo(T2.segundoTitulo) + b4;
+  }
+
+  // ── Relaciones con días de diferencia (el detector de siempre) ──
+  if (tieneLags) {
+    if (cuerpo) cuerpo += titulo(T2.lagTitulo);
+    cuerpo += intro(P.introRelaciones);
+    for (const cc of r.crossCorrs) {
+      const dir = cc.r > 0 ? P.relMismaDir : P.relOpuesta;
+      const lagStr = cc.lag === 1 ? P.relDiaSig : P.relDiasDesp(cc.lag);
+      cuerpo += `<div class="pro-item">`;
+      cuerpo += `<span class="pro-lag-tag">${cc.desc} · lag ${cc.lag}d · r=${cc.r}</span>`;
+      cuerpo += `<br><span class="pro-lag-desc">${P.relLinea(NV[cc.src], NV[cc.dst], lagStr, dir)}</span>`;
+      cuerpo += `</div>`;
+    }
+  }
+
+  // Nada que decir: la sección no aparece.
+  if (!cuerpo) return "";
+
+  let h = `<div class="pro-section"><div class="pro-title">${P.secRelaciones}</div>`;
+  if (R && !R.insuficiente) h += intro(T2.intro);
+  h += cuerpo;
+  if (R && !R.insuficiente && R.familia) {
+    h += `<details class="pro-item" style="font-size:0.66rem;color:var(--dim);border-left:none;padding-left:0">` +
+      `<summary style="cursor:pointer">${T2.comoTitulo}</summary>${T2.comoLeer(R.familia.total)}</details>`;
+  }
+  h += "</div>";
+  return h;
 }
 
 function mostrarResultadosPro(r) {
@@ -8257,19 +9346,14 @@ function mostrarResultadosPro(r) {
     }
   }
 
-  // ── Relaciones entre variables (lags) ──
-  if (r.crossCorrs.length > 0) {
-    html += `<div class="pro-section"><div class="pro-title">${P.secRelaciones}</div>`;
-    html += intro(P.introRelaciones);
-    for (const cc of r.crossCorrs) {
-      const dir = cc.r > 0 ? P.relMismaDir : P.relOpuesta;
-      const lagStr = cc.lag === 1 ? P.relDiaSig : P.relDiasDesp(cc.lag);
-      html += `<div class="pro-item">`;
-      html += `<span class="pro-lag-tag">${cc.desc} · lag ${cc.lag}d · r=${cc.r}</span>`;
-      html += `<br><span class="pro-lag-desc">${P.relLinea(NV[cc.src], NV[cc.dst], lagStr, dir)}</span>`;
-      html += `</div>`;
-    }
-    html += "</div>";
+  // ── Relaciones entre variables ──
+  // Cómo se relacionan entre sí, no solo cuándo se repite cada una. Incluye,
+  // al final, las relaciones con días de diferencia que ya buscaba el
+  // detector de cruzadas.
+  try {
+    html += renderRelaciones(r, P, NV);
+  } catch (e) {
+    try { console.debug("[ciclos] relaciones: " + (e && e.message)); } catch {}
   }
 
   // ── Tus tipos de día (clustering) ──
@@ -8334,9 +9418,13 @@ function mostrarResultadosPro(r) {
     html += intro(P.introPrecursores);
     for (const o of r.precursores.objetivos) {
       const titulo = o.id ? P.precObjetivos[o.id] : o.titulo;
-      const patron = o.id && o.patronKey ? P.precPatrones[o.id][o.patronKey] : o.patron;
+      // titular: la frase sobre la actividad previa, cuando distingue a estos
+      // días de sus opuestos. undefined es un resultado guardado por una
+      // versión anterior, que la traía siempre.
+      const clave = o.titular === undefined ? o.patronKey : o.titular;
+      const patron = o.id && clave ? P.precPatrones[o.id][clave] : (o.id ? "" : o.patron);
       html += `<div class="pro-item" style="margin-top:0.5rem"><strong>${titulo}</strong> <span class="pro-lag-tag">${P.precDias(o.nExtremos)}</span>`;
-      html += `<br><em>${patron}</em>`;
+      if (patron) html += `<br><em>${patron}</em>`;
       for (const h of o.hallazgos) {
         const nombreVar = h.v !== undefined ? NV[h.v] : h.variable;
         const desvio = h.v !== undefined ? haciaPoloTxt(h.v, h.diff) : `${h.diff > 0 ? "+" : ""}${h.diff.toFixed(0)}`;
@@ -8347,39 +9435,7 @@ function mostrarResultadosPro(r) {
         const diffTxt = `${s.diff > 0 ? "+" : ""}${s.diff.toFixed(1)}`;
         html += `<br><span class="pro-lag-tag">${P.precSueno(s.antes.toFixed(1), s.norma.toFixed(1), diffTxt)}</span>`;
       }
-      // Contraste: cuando el titular es el mismo que el de su objetivo espejo,
-      // mostrar qué los diferencia de verdad
-      if (o.contraste) {
-        const c = o.contraste;
-        // Cada valor se dice en palabras: "12 puntos por encima de lo normal" / "lo normal"
-        const fmtVar = (dif, presente, vIdx) => {
-          if (!presente || Math.abs(dif) < 1) return P.contrasteEnNorma;
-          return haciaPoloTxt(vIdx, dif);
-        };
-        const fmtSueno = (dif, presente) => {
-          if (!presente || Math.abs(dif) < 0.1) return P.contrasteSuenoIgual;
-          const h = Math.abs(dif).toFixed(1);
-          return dif < 0 ? P.contrasteSuenoMenos(h) : P.contrasteSuenoMas(h);
-        };
-        const lineas = c.difs.map((d) =>
-          P.contrasteLinea(NV[d.v], fmtVar(d.difA, d.presenteA, d.v), fmtVar(d.difB, d.presenteB, d.v)));
-        if (c.sueno) {
-          lineas.push(P.contrasteLinea(
-            P.contrasteSuenoLabel,
-            fmtSueno(c.sueno.difA, c.sueno.presenteA),
-            fmtSueno(c.sueno.difB, c.sueno.presenteB)));
-        }
-        if (lineas.length > 0) {
-          html += `<div class="pro-contraste">${P.contrasteIntro(P.precObjetivos[c.otroId])}`;
-          for (const l of lineas) html += `<br>· ${l}`;
-          html += `</div>`;
-        }
-      }
       html += `</div>`;
-    }
-    if (r.precursores.omitidos && r.precursores.omitidos.length > 0) {
-      const lista = r.precursores.omitidos.map((id) => P.precObjetivos[id]).filter(Boolean).join(" · ");
-      if (lista) html += intro(P.precOmitidosTxt(lista));
     }
     html += "</div>";
   }
@@ -8507,7 +9563,6 @@ function mostrarResultadosPro(r) {
 
     if (vb.cruces.length > 0) {
       html += `<div class="pro-item" style="margin-top:0.5rem"><span class="pro-lag-tag">${P.vocJuntos}</span></div>`;
-      html += intro(P.vocNotaLift);
       if (vb.crucesPruebas) html += intro(P.vocNotaFiltro(vb.crucesPruebas, vb.crucesDescartados || 0));
       for (const c of vb.cruces) {
         let campoTxt = c.campo; // compat caché viejo
@@ -8519,9 +9574,7 @@ function mostrarResultadosPro(r) {
         // esperado = juntos / lift: los dias que coincidirian sin relacion alguna
         // Compat con cache viejo: si faltan las tasas, se derivan del lift.
         const dA = c.diasNom || Math.max(1, Math.round(c.juntos / Math.max(0.01, c.tasaCon || 0.5)));
-        const dSin = Math.max(0, (vb.n || 0) - dA);
-        const otrasVeces = Math.round((c.tasaResto !== undefined ? c.tasaResto : 0) * dSin);
-        html += `<div class="pro-item">${P.vocCruce(sentLoc(c.sentimiento), campoTxt, c.juntos, dA, dSin, otrasVeces)}</div>`;
+        html += `<div class="pro-item">${P.vocCruce(sentLoc(c.sentimiento), campoTxt, c.juntos, dA)}</div>`;
       }
     }
 
@@ -8644,8 +9697,12 @@ function mostrarResultadosPro(r) {
           if (a >= 0.4) return P.corrClara;
           return P.corrDebil;
         };
+        // Las variables con las que el tono no tiene relación no se listan:
+        // decir de cuatro variables que "van por su cuenta" no informa nada.
+        const acompanan = d.concordancia.todas.filter((x) => vale(x.r));
+        if (acompanan.length) {
         html += `<div class="pro-item"><span class="pro-lag-tag">${P.diarioConcTodas}</span><br>`;
-        html += d.concordancia.todas
+        html += acompanan
           .map((x) => {
             // Nunca "+/−" ni "en sentido inverso": en cuatro de las seis
             // variables ningún polo es el malo, así que un signo invita a
@@ -8659,6 +9716,7 @@ function mostrarResultadosPro(r) {
           .join("<br>");
         html += `</div>`;
         html += intro(P.diarioConcComoLeer);
+        }
         if (d.concordancia.mejor && Math.abs(d.concordancia.mejor.r) >= 0.3) {
           html += `<div class="pro-item">${P.diarioConcMejor(NV[d.concordancia.mejor.v])}</div>`;
         }
@@ -8992,16 +10050,16 @@ function generarInforme(registrosTodos, modo, opts) {
 
   // ── Precursores ──
   const prec = calcularPrecursores(scores, n, regs, fechas);
-  if (prec && prec.objetivos.length) {
+  const precItems = [];
+  for (const o of (prec && prec.objetivos) || []) {
+    const partes = o.hallazgos.map((x) => `${esc(NV[x.v])}: ${esc(haciaPoloTxt(x.v, x.diff, lang))}`);
+    if (o.sueno) partes.push(`${esc(I.sueno)} ${o.sueno.diff > 0 ? "+" : ""}${o.sueno.diff.toFixed(1)}h`);
+    if (partes.length) precItems.push(`<li><strong>${esc(P.precObjetivos[o.id])}</strong>: ${partes.join(" · ")}</li>`);
+  }
+  if (precItems.length) {
     sec(I.secPrecursores);
     p(`<span class="dim">${esc(I.precursoresIntro)}</span>`);
-    h += `<ul>`;
-    for (const o of prec.objetivos) {
-      const partes = o.hallazgos.map((x) => `${esc(NV[x.v])}: ${esc(haciaPoloTxt(x.v, x.diff, lang))}`);
-      if (o.sueno) partes.push(`${esc(I.sueno)} ${o.sueno.diff > 0 ? "+" : ""}${o.sueno.diff.toFixed(1)}h`);
-      if (partes.length) h += `<li><strong>${esc(P.precObjetivos[o.id])}</strong>: ${partes.join(" · ")}</li>`;
-    }
-    h += `</ul>`;
+    h += `<ul>${precItems.join("")}</ul>`;
   }
 
   // ── Análisis del diario ──
@@ -9027,22 +10085,26 @@ function generarInforme(registrosTodos, modo, opts) {
             const a = Math.abs(r);
             if (a >= 0.6) return I.corrMuyFuerte;
             if (a >= 0.4) return I.corrClara;
-            if (a >= 0.25) return I.corrDebil;
-            return I.corrNula;
+            return I.corrDebil;
           };
           const valeInf = (r) => corrSeDistingue(r, dia.concordancia.nPares);
-          h += `<p><strong>${esc(I.concordancia)}</strong></p><ul>`;
-          for (const x of dia.concordancia.todas) {
-            // El polo con nombre, nunca el signo: ver la nota del análisis pro.
-            const pol = POLOS_ART[lang] && POLOS_ART[lang][x.v];
-            const ok = valeInf(x.r);
-            const hacia = !ok || !pol ? "" :
-              `, ${I.corrHacia(x.r > 0 ? pol[0] : pol[1])}`;
-            const etiq = ok ? fuerza(x.r) : I.corrNula;
-            h += `<li>${esc(NV[x.v])} — <strong>${esc(etiq)}</strong>${esc(hacia)} <span class="dim">(r = ${x.r.toFixed(2)})</span></li>`;
+          // Igual que en el análisis pro: las variables con las que el tono
+          // no tiene relación no se listan.
+          // Mismo criterio que el panel: entra lo que los datos distinguen
+          // del cero. Antes el informe pedía además 0,25 y un 0,24 que el
+          // panel listaba acá no aparecía.
+          const acompanan = dia.concordancia.todas.filter((x) => valeInf(x.r));
+          if (acompanan.length) {
+            h += `<p><strong>${esc(I.concordancia)}</strong></p><ul>`;
+            for (const x of acompanan) {
+              // El polo con nombre, nunca el signo: ver la nota del análisis pro.
+              const pol = POLOS_ART[lang] && POLOS_ART[lang][x.v];
+              const hacia = !pol ? "" : `, ${I.corrHacia(x.r > 0 ? pol[0] : pol[1])}`;
+              h += `<li>${esc(NV[x.v])} — <strong>${esc(fuerza(x.r))}</strong>${esc(hacia)} <span class="dim">(r = ${x.r.toFixed(2)})</span></li>`;
+            }
+            h += `</ul>`;
+            p(`<span class="dim">${esc(I.concordanciaComoLeer)}</span>`);
           }
-          h += `</ul>`;
-          p(`<span class="dim">${esc(I.concordanciaComoLeer)}</span>`);
           p(`<span class="dim">${esc(I.concordanciaNota)}</span>`);
         }
 
@@ -9140,7 +10202,7 @@ const TINFORME = {
     corrSentidoInverso: "en sentido inverso",
     corrHacia: (polo) => `hacia ${polo}`,
     corrHacia: (polo) => `hacia ${polo}`,
-    concordanciaComoLeer: "Se compara el tono del texto de cada nota con el valor registrado ese mismo día. El polo que se nombra es hacia dónde se inclina el día cuando el texto es de tono más positivo; «va por su cuenta» significa que no hay relación apreciable.",
+    concordanciaComoLeer: "Se compara el tono del texto de cada nota con el valor registrado ese mismo día. El polo que se nombra es hacia dónde se inclina el día cuando el texto es de tono más positivo.",
     concordanciaNota: "Indica sobre qué presta atención la persona al escribir, no la exactitud del registro.",
     palabrasPrecursoras: "Palabras frecuentes en las notas de los 2 días previos",
     antesDe: "antes de",
@@ -9179,7 +10241,7 @@ const TINFORME = {
     corrSentidoInverso: "in the opposite direction",
     corrHacia: (polo) => `toward ${polo}`,
     corrHacia: (polo) => `toward ${polo}`,
-    concordanciaComoLeer: "Each note's text tone is compared with the value logged that same day. The pole named is where the day leans when the text is more positive in tone; \"goes its own way\" means no appreciable relation.",
+    concordanciaComoLeer: "Each note's text tone is compared with the value logged that same day. The pole named is where the day leans when the text is more positive in tone.",
     concordanciaNota: "Indicates what the person attends to when writing, not the accuracy of the log.",
     palabrasPrecursoras: "Words frequent in notes from the 2 prior days",
     antesDe: "before",
@@ -9324,7 +10386,7 @@ const TBIENV = {
     // Glosa bajo el título: vacía en castellano, donde la palabra se entiende
     subtitulo: "",
     cuerpo: `
-      <p><strong>Un espejo, no un oráculo.</strong> Ciclos no te dice cómo deberías vivir: te devuelve tu propia historia para que la leas vos.</p>
+      <p><strong>Un espejo, no un oráculo.</strong> Ciclos te devuelve tu propia historia para que la leas vos, no te dice cómo deberías vivir.</p>
       <p><strong>Cómo funciona.</strong> Una vez por día registrás cómo viviste ese día en tres planos — <em>conciencia</em> (dónde estuvo tu atención y qué tono tuvieron tus pensamientos), <em>fuerza</em> (si tu energía se expandió o se concentró, y qué sentiste) y <em>materia</em> (actividad, descanso, lo que ganaste o perdiste). Toma un par de minutos.</p>
       <p><strong>Qué obtenés.</strong> Desde el primer día, el estado en que viviste esa jornada. Con las semanas aparecen tus curvas, tus ciclos, tus tipos de día y las fases que atraviesa tu vida. Algunas de las estadísticas necesitan más datos que otras; la app te va avisando qué se desbloquea y cuándo.</p>
       <p><strong>Los datos son tuyos.</strong> Todo queda guardado en este dispositivo. No hay cuenta, no hay servidor, nadie más los ve. Exportalos (salvalos) cuando quieras — y hacelo seguido, porque si borrás los datos del navegador se pierden. Cada navegador guarda su propia base: si usás la app en la compu y en el celular, son dos registros separados. Para unirlos, exportá de uno e importá en el otro.</p>
@@ -9342,7 +10404,7 @@ const TBIENV = {
     // bajo el título dice qué significa, sin interrumpir la primera frase.
     subtitulo: "cycles",
     cuerpo: `
-      <p><strong>A mirror, not an oracle.</strong> Ciclos doesn't tell you how to live: it gives your own history back to you, for you to read.</p>
+      <p><strong>A mirror, not an oracle.</strong> Ciclos gives your own history back to you, for you to read; it doesn't tell you how to live.</p>
       <p><strong>How it works.</strong> Once a day you record how you lived that day across three planes — <em>awareness</em> (where your attention was and the tone of your thoughts), <em>force</em> (whether your energy expanded or concentrated, and what you felt) and <em>matter</em> (activity, rest, what you gained or lost). It takes a couple of minutes.</p>
       <p><strong>What you get.</strong> From day one, the state you lived that day in. Over the weeks your curves appear, your cycles, your types of days and the phases your life moves through. Some statistics need more data than others; the app tells you what unlocks and when.</p>
       <p><strong>The data is yours.</strong> Everything is stored on this device. No account, no server, nobody else sees it. Export it (save it) whenever you want — and do it often, because clearing your browser data will erase it. Each browser keeps its own database: if you use the app on your computer and your phone, those are two separate logs. To merge them, export from one and import into the other.</p>

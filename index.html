@@ -85,18 +85,18 @@
   <!-- Tipografías alojadas con la app, no pedidas a Google: así Ciclos no
        avisa de cada visita a un tercero y no se queda sin tipografía si la
        red del visitante bloquea ese dominio. -->
-  <link rel="stylesheet" href="fuentes.css?v=118">
+  <link rel="stylesheet" href="fuentes.css?v=127">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0d0d14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ciclos">
-  <link rel="stylesheet" href="styles.css?v=118">
+  <link rel="stylesheet" href="styles.css?v=127">
   <!-- Chart.js alojado con la app. Desde el CDN, cualquier bloqueador de
        publicidad o red que lo filtrara dejaba a Ciclos sin textos, sin
        bienvenida y sin análisis: analytics.js nombra Chart en su nivel
        superior y se cortaba ahí. -->
-  <script src="chart.umd.js?v=118"></script>
+  <script src="chart.umd.js?v=127"></script>
   <!-- Un error de JavaScript corta el resto del archivo en silencio: la app
        queda a medias y desde afuera parece que "un botón no anda". Esto lo
        muestra en pantalla en vez de esconderlo en la consola. Abriendo el
@@ -104,7 +104,7 @@
        ("Script error."), así que además se revisa hasta dónde llegó a
        ejecutarse cada archivo, que eso sí se puede saber siempre. -->
   <script>
-    window.CICLOS_VER = "118";
+    window.CICLOS_VER = "127";
     window.__ciclosErr = [];
     window.__ciclosDiag = function (msg) {
       window.__ciclosErr.push(msg);
@@ -331,27 +331,26 @@
     <button class="submit-btn" style="margin-top:0.6rem;border-color:var(--accent);" onclick="abrirAnalisis()"
       data-i18n="btnMostrarGraficos">📊
       mostrar gráficos</button>
-    <div style="display:flex;gap:0.6rem;margin-top:0.6rem;">
-      <button class="submit-btn"
-        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
-        onclick="document.getElementById('importFile').click()" data-i18n="btnImportarCSV">⬇ recuperar una copia</button>
-      <button class="submit-btn"
-        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
-        onclick="exportarJSON()" data-i18n="btnRespaldo">⬆ guardar una copia</button>
-      <button class="submit-btn"
-        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.7;"
-        onclick="exportarCSV()" data-i18n="btnExportarCSV2">⬆ exportar para planilla</button>
-      <button class="submit-btn"
-        style="flex:1;border-color:var(--c1);color:var(--c1);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.85;"
-        onclick="abrirAnalisisPro()">✦ análisis pro</button>
-      <button class="submit-btn"
-        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.85;"
+    <!-- Fila simétrica, con análisis pro en el centro. En la computadora va
+         todo en un renglón: dos botones de datos a cada lado (el "?" cuenta
+         como uno), angostos, y los tres de uso diario en el medio, anchos.
+         En el teléfono no entran siete: arriba los tres de uso diario, abajo
+         los cuatro chicos, todos del mismo ancho. El orden lo pone styles.css
+         (.fila-botones), no el orden en que están escritos. -->
+    <div class="fila-botones">
+      <button class="submit-btn" style="grid-area:imp;font-size:0.6rem;line-height:1.15;padding:0.4rem 0.3rem;border-color:var(--dim);font-style:normal;opacity:0.6;"
+        onclick="document.getElementById('importFile').click()" data-i18n="btnImportarCSV">⬇ importar base de datos</button>
+      <button class="submit-btn" style="grid-area:exp;font-size:0.6rem;line-height:1.15;padding:0.4rem 0.3rem;border-color:var(--dim);font-style:normal;opacity:0.6;"
+        onclick="exportarJSON()" data-i18n="btnRespaldo">⬆ exportar base de datos</button>
+      <button class="submit-btn" style="grid-area:dia;border-color:var(--dim);font-size:0.75rem;padding:0.6rem 0.4rem;font-style:normal;opacity:0.85;"
         onclick="abrirDiario()" data-i18n="btnDiario">📖 diario</button>
-      <button class="submit-btn"
-        style="flex:1;border-color:var(--dim);font-size:0.75rem;padding:0.6rem;font-style:normal;opacity:0.85;"
+      <button class="submit-btn" style="grid-area:pro;border-color:var(--c1);color:var(--c1);font-size:0.75rem;padding:0.6rem 0.4rem;font-style:normal;opacity:0.85;"
+        onclick="abrirAnalisisPro()">✦ análisis pro</button>
+      <button class="submit-btn" style="grid-area:inf;border-color:var(--dim);font-size:0.75rem;padding:0.6rem 0.4rem;font-style:normal;opacity:0.85;"
         onclick="abrirInforme()" data-i18n="btnInforme">📄 informe</button>
-      <button class="submit-btn"
-        style="flex:0 0 auto;width:auto;min-width:2.8rem;border-color:var(--dim);font-size:0.9rem;padding:0.6rem;font-style:normal;opacity:0.7;"
+      <button class="submit-btn" style="grid-area:pla;font-size:0.6rem;line-height:1.15;padding:0.4rem 0.3rem;border-color:var(--dim);font-style:normal;opacity:0.6;"
+        onclick="exportarCSV()" data-i18n="btnExportarCSV2">⬆ exportar para planilla</button>
+      <button class="submit-btn" style="grid-area:ayu;border-color:var(--dim);font-size:0.9rem;padding:0.4rem 0.3rem;font-style:normal;opacity:0.6;"
         onclick="mostrarBienvenida(true)" data-i18n="btnQueEs" title="qué es Ciclos">?</button>
     </div>
     <!-- Debajo de la fila, no adentro: como ítem de un flex sin wrap el aviso
@@ -485,8 +484,8 @@
   <!-- El ?v= fuerza al navegador a traer la versión nueva al publicar.
        Sin esto los usuarios siguen viendo la anterior aunque el servidor
        ya tenga la actualizada. Subir el número en cada publicación. -->
-  <script src="analytics.js?v=118" defer></script>
-  <script src="script.js?v=118" defer></script>
+  <script src="analytics.js?v=127" defer></script>
+  <script src="script.js?v=127" defer></script>
   <!-- Modal análisis pro -->
   <div id="modal-pro" class="modal-overlay" style="display:none;">
     <div class="modal-container" style="max-width:700px;width:90%;">
@@ -522,8 +521,8 @@
         <div class="bienv-presenta">
           <!-- La tapa cambia con el idioma; analytics.js elige cuál según
                data-src-es / data-src-en. -->
-          <img src="libro.jpg?v=118" class="bienv-portada" width="300" height="480"
-            data-src-es="libro.jpg?v=118" data-src-en="libro2.jpg?v=118"
+          <img src="libro.jpg?v=127" class="bienv-portada" width="300" height="480"
+            data-src-es="libro.jpg?v=127" data-src-en="libro2.jpg?v=127"
             data-alt-es="Sabiduría Globalizada del s.XXI — Federico Sulimovich"
             data-alt-en="Globalized Wisdom of the XXI Century — Federico Sulimovich"
             alt="Sabiduría Globalizada del s.XXI — Federico Sulimovich">
@@ -545,7 +544,7 @@
         <button class="submit-btn" onclick="cerrarBienvenida()" id="bienv-btn">empezar</button>
         <!-- Sello de versión: si esto no dice lo que tiene que decir, el
              navegador está sirviendo archivos viejos de su caché. -->
-        <div class="bienv-sello">v118</div>
+        <div class="bienv-sello">v127</div>
       </div>
     </div>
   </div>

@@ -1312,6 +1312,21 @@ function normalizarRegistro(r) {
 }
 
 // ─── Importar datos ────────────────────────────────────────────────────────
+// Firma de un registro para saber si dos son el mismo: todas sus propiedades,
+// ordenadas, en todos los niveles. JSON.stringify(r, claves) no sirve: esa
+// lista de claves también filtra los objetos de adentro, y dos registros que
+// solo diferían en un sentimiento o en un campo anidado daban la misma firma.
+function canonizarRegistro(v) {
+  if (Array.isArray(v)) return v.map(canonizarRegistro);
+  if (v !== null && typeof v === "object") {
+    return Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonizarRegistro(v[k])]));
+  }
+  return v;
+}
+function firmaRegistro(r) {
+  return JSON.stringify(canonizarRegistro(r));
+}
+
 function importarDatos(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -1320,8 +1335,17 @@ function importarDatos(event) {
     try {
       let nuevos = [];
 
-      if (file.name.endsWith(".json")) {
-        nuevos = JSON.parse(e.target.result);
+      // La copia completa se restaura tal cual se guardó; la planilla y los
+      // archivos viejos se normalizan. Leer para analizar normaliza siempre
+      // (obtenerRegistros), así que guardar el original no rompe nada y la
+      // copia vuelve idéntica.
+      const esCopia = file.name.toLowerCase().endsWith(".json");
+      if (esCopia) {
+        const crudo = JSON.parse(e.target.result);
+        if (!Array.isArray(crudo)) throw new Error("Sin registros válidos");
+        nuevos = crudo.filter((r) =>
+          r !== null && typeof r === "object" && !Array.isArray(r) &&
+          typeof r.ts === "string" && !isNaN(new Date(r.ts).getTime()));
       } else {
         const lines = e.target.result.split("\n").filter((l) => l.trim());
         const headers = lines[0].split(",").map((h) => h.replace(/"/g, "").trim());
@@ -1381,7 +1405,7 @@ function importarDatos(event) {
       if (!nuevos.length) throw new Error("Sin registros válidos");
 
       // Normalizar — completa campos faltantes y convierte tipos antiguos
-      nuevos = nuevos.map((r) => normalizarRegistro(r));
+      if (!esCopia) nuevos = nuevos.map((r) => normalizarRegistro(r));
 
       // El archivo puede traer duplicados adentro suyo. Pero un timestamp no
       // es un identificador: dos registros distintos pueden compartirlo —uno
@@ -1393,7 +1417,7 @@ function importarDatos(event) {
       const vistos = new Set();
       let dupTs = 0;
       nuevos = nuevos.filter((r) => {
-        const firma = JSON.stringify(r, Object.keys(r).sort());
+        const firma = firmaRegistro(r);
         if (vistos.has(firma)) { dupTs++; return false; }
         vistos.add(firma);
         return true;
@@ -1402,7 +1426,7 @@ function importarDatos(event) {
       // duplicado exacto y pueden ser legítimos, así que no se borra ninguno:
       // se avisa, porque el motor cuenta un día por observación.
       const porFecha = {};
-      for (const r of nuevos) {
+      for (const r of nuevos.map((x) => normalizarRegistro(x))) {
         if (r.tipo !== "dia") continue;
         const f = String(r.ts).slice(0, 10);
         porFecha[f] = (porFecha[f] || 0) + 1;
@@ -1442,8 +1466,8 @@ function importarDatos(event) {
           // que fusionar un respaldo podía dejar afuera registros legítimos.
           // Se compara el registro entero, normalizando los que ya están para
           // que las dos firmas se armen igual.
-          const firmaDe = (r) => JSON.stringify(r, Object.keys(r).sort());
-          const yaEstan = new Set(existentes.map((r) => firmaDe(normalizarRegistro(r))));
+          const firmaDe = (r) => firmaRegistro(normalizarRegistro(r));
+          const yaEstan = new Set(existentes.map(firmaDe));
           const sinDuplicar = nuevos.filter((r) => r.ts && !yaEstan.has(firmaDe(r)));
           total = [...existentes, ...sinDuplicar].sort((a, b) => new Date(a.ts) - new Date(b.ts));
           if (!guardarRegistros(total)) return;
