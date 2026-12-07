@@ -4543,7 +4543,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "141"; // v141: "qué va junto" en un párrafo por respuesta
+const PRO_CACHE_VERSION = "142"; // v142: "relaciones entre variables" en un párrafo por variable o acontecimiento
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5324,7 +5324,12 @@ const TPRO = {
       c2f2Evento: (con, sin) => `Cuando te pasa algo —una ganancia o una pérdida— van ${con > sin ? "más" : "menos"} juntos que en los días tranquilos.`,
       mismoDiaTitulo: "relaciones del mismo día",
       otrasTitulo: "otras relaciones del mismo día",
-      linea: (polA, polB) => `Los días que vas más hacia ${polA} de lo habitual, también vas más hacia ${polB}.`,
+      // Las que reciben una lista dicen todo lo que va con una misma variable
+      // o un mismo acontecimiento en una frase.
+      lista: (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`),
+      linea: (polA, polB) => `Los días que vas más hacia ${polA} de lo habitual, también vas más ${TPRO.es.rel.lista([].concat(polB).map((x) => `hacia ${x}`))}.`,
+      tambien: (polos) => `Esos días también vas más ${TPRO.es.rel.lista(polos.map((x) => `hacia ${x}`))}.`,
+      ocultaDe: (polos) => `La relación con ${TPRO.es.rel.lista(polos)} no se ve sin descontar tu rutina semanal.`,
       grupo: (polos) => {
         const resto = polos.slice(1).map((x) => `hacia ${x}`);
         const lista = resto.length > 1 ? `${resto.slice(0, -1).join(", ")} y ${resto[resto.length - 1]}` : resto[0];
@@ -5338,7 +5343,7 @@ const TPRO = {
         const lista = h.length > 1 ? `${h.slice(0, -1).join(", ")} y ${h[h.length - 1]}` : h[0];
         return `Esos días también se ve una tendencia ${lista}, que todavía no alcanza para afirmarla.`;
       },
-      reaccion: (ev, polo) => `Los días con una ${ev} vas más hacia ${polo} que en un día tranquilo.`,
+      reaccion: (ev, polo) => `Los días con una ${ev} vas más ${TPRO.es.rel.lista([].concat(polo).map((x) => `hacia ${x}`))} que en un día tranquilo.`,
       quienMasSiente: (ev) => `Ante una ${ev}, se mueve más lo que sentís que lo que pensás.`,
       quienMasPiensa: (ev) => `Ante una ${ev}, se mueve más lo que pensás que lo que sentís.`,
       perdida: "pérdida", ganancia: "ganancia",
@@ -5346,9 +5351,12 @@ const TPRO = {
       recuperaPiensa: "Después de una pérdida, lo que pensás vuelve a lo habitual antes que lo que sentís.",
       recuperaSiente: "Después de una pérdida, lo que sentís vuelve a lo habitual antes que lo que pensás.",
       dirTitulo: "de un día al siguiente",
-      dirLinea: (polA, polB) => `Al día siguiente de ir más hacia ${polA} de lo habitual, vas más hacia ${polB}.`,
+      dirLinea: (polA, polB) => `Al día siguiente de ir más hacia ${polA} de lo habitual, vas más ${TPRO.es.rel.lista([].concat(polB).map((x) => `hacia ${x}`))}.`,
       segundoTitulo: "más allá de la correlación",
-      intensidad: (a, b, r) => `Los días con más ${a} tenés ${r >= 0 ? "también más" : "menos"} ${b}.`,
+      intensidad: (a, b, r) => {
+        const l = Array.isArray(b) ? b : [{ b, r }];
+        return `Los días con más ${a} tenés ${TPRO.es.rel.lista(l.map((x, i) => `${x.r >= 0 ? (i === 0 ? "también más" : "más") : "menos"} ${x.b}`))}.`;
+      },
       intA: { m2: "acontecimientos", c2: "pensamientos marcados", f2: "carga emocional" },
       intB: { m2: "acontecimientos", c2: "pensamientos marcados", f2: "carga emocional (atracción o rechazo, en vez de armonía)" },
       condicional: (nombre, ra, rb) => {
@@ -5363,7 +5371,7 @@ const TPRO = {
       desacople: (pEv, pNo) => `Los días que te pasa algo, lo que pensás y lo que sentís se apartan de lo habitual para lados opuestos ${pEv > pNo ? "más" : "menos"} seguido que los días tranquilos.`,
       noLineal: (x, polo) => {
         const X = { M1: "tu actividad", F1: "tu expansión", sueno: "tus horas de sueño" }[x] || x;
-        return `Con ${X} en un punto medio vas más hacia ${polo} que en los dos extremos.`;
+        return `Con ${X} en un punto medio vas más ${TPRO.es.rel.lista([].concat(polo).map((p) => `hacia ${p}`))} que en los dos extremos.`;
       },
       rachaSi: (a, b) => `Después de 3 o más días seguidos más hacia ${a} de lo habitual, vas más hacia ${b} que después de solo 1 o 2.`,
       rachas: (largas, cortas) => (relFin(cortas) ? `${largas} rachas largas · ${cortas} cortas` : `${largas} rachas`),
@@ -5488,6 +5496,7 @@ const TPRO = {
     relMismaDir: "en la misma dirección", relOpuesta: "en dirección opuesta",
     relDiaSig: "al día siguiente", relDiasDesp: (d) => `${d} días después`,
     relLinea: (src, dst, lagStr, dir) => `Cuando ${src} cambia, ${dst} suele seguirlo ${lagStr} ${dir}.`,
+    relLineaGrupo: (src, sig) => `Cuando ${src} cambia, ${sig.map((x, i) => (i === 0 ? `${x.dst} suele seguirlo ${x.lag} ${x.dir}` : `${x.dst} ${x.lag} ${x.dir}`)).reduce((a, x, i, l) => (i === 0 ? x : a + (i === l.length - 1 ? " y " : ", ") + x), "")}.`,
 
     // ── Clustering / HMM: vocabulario de etiquetas ──
     lblExterna: "orientación externa", lblInterna: "orientación interna",
@@ -5689,7 +5698,10 @@ const TPRO = {
       c2f2Evento: (con, sin) => `When something happens to you —a gain or a loss— they move ${con > sin ? "more" : "less"} together than on quiet days.`,
       mismoDiaTitulo: "same-day relationships",
       otrasTitulo: "other same-day relationships",
-      linea: (polA, polB) => `On days you lean more toward ${polA} than usual, you also lean more toward ${polB}.`,
+      lista: (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`),
+      linea: (polA, polB) => `On days you lean more toward ${polA} than usual, you also lean more ${TPRO.en.rel.lista([].concat(polB).map((x) => `toward ${x}`))}.`,
+      tambien: (polos) => `On those days you also lean more ${TPRO.en.rel.lista(polos.map((x) => `toward ${x}`))}.`,
+      ocultaDe: (polos) => `The relationship with ${TPRO.en.rel.lista(polos)} doesn't show without taking out your weekly routine.`,
       grupo: (polos) => {
         const resto = polos.slice(1).map((x) => `toward ${x}`);
         const lista = resto.length > 1 ? `${resto.slice(0, -1).join(", ")} and ${resto[resto.length - 1]}` : resto[0];
@@ -5703,7 +5715,7 @@ const TPRO = {
         const lista = h.length > 1 ? `${h.slice(0, -1).join(", ")} and ${h[h.length - 1]}` : h[0];
         return `On those days there is also a tendency ${lista}, not yet enough to state it.`;
       },
-      reaccion: (ev, polo) => `On days with a ${ev} you lean more toward ${polo} than on a quiet day.`,
+      reaccion: (ev, polo) => `On days with a ${ev} you lean more ${TPRO.en.rel.lista([].concat(polo).map((x) => `toward ${x}`))} than on a quiet day.`,
       quienMasSiente: (ev) => `After a ${ev}, what you feel moves more than what you think.`,
       quienMasPiensa: (ev) => `After a ${ev}, what you think moves more than what you feel.`,
       perdida: "loss", ganancia: "gain",
@@ -5711,9 +5723,12 @@ const TPRO = {
       recuperaPiensa: "After a loss, what you think returns to usual before what you feel.",
       recuperaSiente: "After a loss, what you feel returns to usual before what you think.",
       dirTitulo: "from one day to the next",
-      dirLinea: (polA, polB) => `The day after leaning more toward ${polA} than usual, you lean more toward ${polB}.`,
+      dirLinea: (polA, polB) => `The day after leaning more toward ${polA} than usual, you lean more ${TPRO.en.rel.lista([].concat(polB).map((x) => `toward ${x}`))}.`,
       segundoTitulo: "beyond correlation",
-      intensidad: (a, b, r) => `On days with more ${a} you ${r >= 0 ? "also have more" : "have less"} ${b}.`,
+      intensidad: (a, b, r) => {
+        const l = Array.isArray(b) ? b : [{ b, r }];
+        return `On days with more ${a} you ${l[0].r >= 0 ? "also " : ""}have ${TPRO.en.rel.lista(l.map((x) => `${x.r >= 0 ? "more" : "less"} ${x.b}`))}.`;
+      },
       intA: { m2: "events", c2: "marked thoughts", f2: "emotional charge" },
       intB: { m2: "events", c2: "marked thoughts", f2: "emotional charge (attraction or rejection, rather than harmony)" },
       condicional: (nombre, ra, rb) => {
@@ -5728,7 +5743,7 @@ const TPRO = {
       desacople: (pEv, pNo) => `On days something happens to you, what you think and what you feel move away from usual in opposite directions ${pEv > pNo ? "more" : "less"} often than on quiet days.`,
       noLineal: (x, polo) => {
         const X = { M1: "your activity", F1: "your expansion", sueno: "your hours of sleep" }[x] || x;
-        return `With ${X} at a middle point you lean more toward ${polo} than at either extreme.`;
+        return `With ${X} at a middle point you lean more ${TPRO.en.rel.lista([].concat(polo).map((p) => `toward ${p}`))} than at either extreme.`;
       },
       rachaSi: (a, b) => `After 3 or more days in a row leaning more toward ${a} than usual, you lean more toward ${b} than after just 1 or 2.`,
       rachas: (largas, cortas) => (relFin(cortas) ? `${largas} long streaks · ${cortas} short` : `${largas} streaks`),
@@ -5843,6 +5858,7 @@ const TPRO = {
     relMismaDir: "in the same direction", relOpuesta: "in the opposite direction",
     relDiaSig: "the next day", relDiasDesp: (d) => `${d} days later`,
     relLinea: (src, dst, lagStr, dir) => `When ${src} changes, ${dst} tends to follow ${lagStr} ${dir}.`,
+    relLineaGrupo: (src, sig) => `When ${src} changes, ${sig.map((x, i) => (i === 0 ? `${x.dst} tends to follow ${x.lag} ${x.dir}` : `${x.dst} ${x.lag} ${x.dir}`)).reduce((a, x, i, l) => (i === 0 ? x : a + (i === l.length - 1 ? " and " : ", ") + x), "")}.`,
 
     lblExterna: "outward orientation", lblInterna: "inward orientation",
     lblExpansivo: "expansive", lblConcentrado: "concentrated",
@@ -9740,13 +9756,32 @@ function renderRelaciones(r, P, NV) {
     if (b1) cuerpo += titulo(T2.c2f2Titulo) + b1;
 
     // ── Relaciones del mismo día ──
+    // Todo lo que va con una misma primera variable, en un solo párrafo: el
+    // grupo que empieza por ella, si hay, y los pares sueltos que empiezan por
+    // ella. En el orden de la relación más fuerte.
     let b2 = "";
-    for (const g of grupos) if (g !== grupoC2F2) b2 += lineaGrupo(g);
-    for (const t of sueltos.sort((x, y) => Math.abs(y.efecto) - Math.abs(x.efecto))) {
-      if (t.i === 1 && t.j === 3) continue; // tiene su línea arriba
-      let txt = T2.linea(pol[t.i][0], pol[t.j][t.efecto > 0 ? 0 : 1]);
-      if (relFin(t.rCrudo) && Math.abs(t.rCrudo) < REL_VER_OCULTA) txt += ` ${T2.oculta}`;
-      b2 += linea(txt, `${REL_NOM[t.i]}–${REL_NOM[t.j]} · ${rTxt(t.efecto)}`);
+    const otros = sueltos.filter((t) => !(t.i === 1 && t.j === 3)) // C2–F2 tiene su línea arriba
+      .sort((x, y) => Math.abs(y.efecto) - Math.abs(x.efecto));
+    const porPrimera = new Map();
+    const parrafo = (v) => { if (!porPrimera.has(v)) porPrimera.set(v, { grupo: null, pares: [] }); return porPrimera.get(v); };
+    for (const g of grupos) if (g !== grupoC2F2) parrafo(g.vs[0]).grupo = g;
+    for (const t of otros) parrafo(t.i).pares.push(t);
+    const fuerzaDe = (x) => Math.max(x.grupo ? x.grupo.fuerza : 0, ...x.pares.map((t) => Math.abs(t.efecto)));
+    for (const [v, x] of [...porPrimera.entries()].sort((a, b) => fuerzaDe(b[1]) - fuerzaDe(a[1]))) {
+      const poloDe = (t) => pol[t.j][t.efecto > 0 ? 0 : 1];
+      const ocultos = x.pares.filter((t) => relFin(t.rCrudo) && Math.abs(t.rCrudo) < REL_VER_OCULTA);
+      const frases = [], nums = [];
+      if (x.grupo) {
+        const g = x.grupo, rs = g.ts.map((t) => Math.abs(t.efecto));
+        frases.push(T2.grupo(g.vs.map((w, k) => pol[w][g.s[k] > 0 ? 0 : 1])));
+        nums.push(`${g.vs.map((w) => REL_NOM[w]).join("–")} · r = ${Math.min(...rs).toFixed(2)}–${Math.max(...rs).toFixed(2)}`);
+        if (x.pares.length) frases.push(T2.tambien(x.pares.map(poloDe)));
+      } else if (x.pares.length) {
+        frases.push(T2.linea(pol[v][0], x.pares.map(poloDe)));
+      }
+      if (ocultos.length) frases.push(x.pares.length === 1 && !x.grupo ? T2.oculta : T2.ocultaDe(ocultos.map(poloDe)));
+      for (const t of x.pares) nums.push(`${REL_NOM[t.i]}–${REL_NOM[t.j]} · ${rTxt(t.efecto)}`);
+      b2 += linea(frases.join(" "), nums.join(" · "));
     }
     if (b2) cuerpo += titulo(b1 ? T2.otrasTitulo : T2.mismoDiaTitulo) + b2;
 
@@ -9754,17 +9789,23 @@ function renderRelaciones(r, P, NV) {
     // Una sola frase para las cuatro variables y los dos signos: una pérdida
     // puede venir con pensamientos más positivos, y eso también se dice. Son
     // asociaciones del mismo día: no se sabe qué vino primero.
+    // Todo lo de un mismo acontecimiento en un solo párrafo: hacia dónde vas
+    // esos días, las tendencias, qué se mueve más y qué vuelve antes.
     let b3 = "";
     const tri = (R.triangulo && R.triangulo.efectos) || [];
     const nDe = (g) => (R.triangulo && R.triangulo.n ? R.triangulo.n[g] : 0);
     const nomEv = (g) => (g === "perdida" ? T2.perdida : T2.ganancia);
+    const quienes = tri.filter((x) => x.tipo === "quienMas" && firme(x) && Math.abs(x.efecto) >= REL_VER_D);
+    const rec = R.recuperacion;
+    const recVale = rec && firme(rec.prueba) && Math.abs(rec.prueba.efecto) >= REL_VER_REC;
     for (const g of ["perdida", "ganancia"]) {
+      const frases = [], nums = [];
       const delGrupo = tri.filter((x) => x.tipo === "triangulo" && x.grupo === g && REL_NOM.indexOf(x.v) >= 0 &&
         relFin(x.efecto) && Math.abs(x.efecto) >= REL_VER_D);
       const firmes = delGrupo.filter(firme).sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
-      for (const t of firmes) {
-        b3 += linea(T2.reaccion(nomEv(g), pol[REL_NOM.indexOf(t.v)][t.efecto > 0 ? 0 : 1]),
-          `${t.v} · ${T2.diasCon(nDe(g), nomEv(g))}`);
+      if (firmes.length) {
+        frases.push(T2.reaccion(nomEv(g), firmes.map((t) => pol[REL_NOM.indexOf(t.v)][t.efecto > 0 ? 0 : 1])));
+        nums.push(`${firmes.map((t) => t.v).join(" · ")} · ${T2.diasCon(nDe(g), nomEv(g))}`);
       }
       // Tendencias: la única cosa sin confirmar que se muestra, y con
       // condiciones. Solo cuando ya hay una reacción confirmada ante ese
@@ -9773,21 +9814,16 @@ function renderRelaciones(r, P, NV) {
       // por el azar; con la condición, 1 en 2.000), y
       // solo las que tienen tamaño, p nominal bajo 0,05 y el mismo signo en
       // las dos mitades. Van todas en una línea.
-      if (!firmes.length) continue;
-      const tend = delGrupo.filter((t) => t.estado === "exploratorio" &&
+      const tend = !firmes.length ? [] : delGrupo.filter((t) => t.estado === "exploratorio" &&
         (t.mitades || []).every((m) => relFin(m) && Math.sign(m) === Math.sign(t.efecto)))
         .sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
       if (tend.length) {
-        b3 += linea(T2.tendencia(tend.map((t) => pol[REL_NOM.indexOf(t.v)][t.efecto > 0 ? 0 : 1])),
-          tend.map((t) => t.v).join(" · "));
+        frases.push(T2.tendencia(tend.map((t) => pol[REL_NOM.indexOf(t.v)][t.efecto > 0 ? 0 : 1])));
+        nums.push((nums.length ? "/ " : "") + tend.map((t) => t.v).join(" · "));
       }
-    }
-    for (const q of tri.filter((x) => x.tipo === "quienMas" && firme(x) && Math.abs(x.efecto) >= REL_VER_D)) {
-      b3 += linea((q.efecto > 0 ? T2.quienMasSiente : T2.quienMasPiensa)(nomEv(q.grupo)));
-    }
-    const rec = R.recuperacion;
-    if (rec && firme(rec.prueba) && Math.abs(rec.prueba.efecto) >= REL_VER_REC) {
-      b3 += linea(rec.prueba.efecto > 0 ? T2.recuperaPiensa : T2.recuperaSiente);
+      for (const q of quienes.filter((x) => x.grupo === g)) frases.push((q.efecto > 0 ? T2.quienMasSiente : T2.quienMasPiensa)(nomEv(g)));
+      if (g === "perdida" && recVale) frases.push(rec.prueba.efecto > 0 ? T2.recuperaPiensa : T2.recuperaSiente);
+      if (frases.length) b3 += linea(frases.join(" "), nums.join(" "));
     }
     if (b3) cuerpo += titulo(T2.eventosTitulo) + b3;
 
@@ -9799,16 +9835,23 @@ function renderRelaciones(r, P, NV) {
     dirs.sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
     if (dirs.length) {
       cuerpo += titulo(T2.dirTitulo);
-      for (const t of dirs) {
-        cuerpo += linea(T2.dirLinea(pol[t.x][0], pol[t.y][t.efecto > 0 ? 0 : 1]),
-          `${REL_NOM[t.x]} → ${REL_NOM[t.y]} · ${rTxt(t.efecto)}`);
+      const porX = new Map();
+      for (const t of dirs) { if (!porX.has(t.x)) porX.set(t.x, []); porX.get(t.x).push(t); }
+      for (const [x, ts] of porX) {
+        cuerpo += linea(T2.dirLinea(pol[x][0], ts.map((t) => pol[t.y][t.efecto > 0 ? 0 : 1])),
+          ts.map((t) => `${REL_NOM[t.x]} → ${REL_NOM[t.y]} · ${rTxt(t.efecto)}`).join(" · "));
       }
     }
 
     // ── Más allá de la correlación ──
     let b4 = "";
+    const porA = new Map();
     for (const t of (R.intensidad || []).filter((t) => firme(t) && Math.abs(t.efecto) >= REL_VER_R)) {
-      b4 += linea(T2.intensidad(T2.intA[t.a], T2.intB[t.b], t.efecto), rTxt(t.efecto));
+      if (!porA.has(t.a)) porA.set(t.a, []);
+      porA.get(t.a).push(t);
+    }
+    for (const [a, ts] of porA) {
+      b4 += linea(T2.intensidad(T2.intA[a], ts.map((t) => ({ b: T2.intB[t.b], r: t.efecto }))), ts.map((t) => rTxt(t.efecto)).join(" · "));
     }
     for (const t of conds) {
       if (t.nombre === "C2F2|evento") continue; // va con lo que pensás y lo que sentís
@@ -9828,13 +9871,16 @@ function renderRelaciones(r, P, NV) {
     // Curvas: solo las que tienen el pico o el valle adentro de los datos, y
     // con una diferencia que se note entre el medio y los extremos.
     const POLO_Y = { C2: 1, F2: 3, M2: 5 };
+    const porXc = new Map();
     for (const t of (R.noLineal || []).filter(firme)) {
       if (t.forma !== "∩" && t.forma !== "U") continue;
       if (!relFin(t.magnitud) || Math.abs(t.magnitud) < REL_VER_CURVA) continue;
       const vy = POLO_Y[t.y];
       if (vy === undefined) continue;
-      b4 += linea(T2.noLineal(t.x, pol[vy][t.magnitud > 0 ? 0 : 1]));
+      if (!porXc.has(t.x)) porXc.set(t.x, []);
+      porXc.get(t.x).push(pol[vy][t.magnitud > 0 ? 0 : 1]);
     }
+    for (const [x, polos] of porXc) b4 += linea(T2.noLineal(x, polos));
     // Rachas: más movimiento hacia el otro polo después de las largas que
     // después de las cortas, y por debajo de lo que el ritmo hacía esperar.
     for (const t of (R.acumulacion || []).filter((x) => firme(x) && relFin(x.v) && x.efecto <= -REL_VER_RACHA &&
@@ -9849,12 +9895,14 @@ function renderRelaciones(r, P, NV) {
   if (tieneLags) {
     if (cuerpo) cuerpo += titulo(T2.lagTitulo);
     cuerpo += intro(P.introRelaciones);
-    for (const cc of r.crossCorrs) {
-      const dir = cc.r > 0 ? P.relMismaDir : P.relOpuesta;
-      const lagStr = cc.lag === 1 ? P.relDiaSig : P.relDiasDesp(cc.lag);
+    // Un párrafo por variable que se mueve primero.
+    const porSrc = new Map();
+    for (const cc of r.crossCorrs) { if (!porSrc.has(cc.src)) porSrc.set(cc.src, []); porSrc.get(cc.src).push(cc); }
+    for (const [src, ccs] of porSrc) {
+      const sig = ccs.map((cc) => ({ dst: NV[cc.dst], lag: cc.lag === 1 ? P.relDiaSig : P.relDiasDesp(cc.lag), dir: cc.r > 0 ? P.relMismaDir : P.relOpuesta }));
       cuerpo += `<div class="pro-item">`;
-      cuerpo += `<span class="pro-lag-tag">${cc.desc} · lag ${cc.lag}d · r=${cc.r}</span>`;
-      cuerpo += `<br><span class="pro-lag-desc">${P.relLinea(NV[cc.src], NV[cc.dst], lagStr, dir)}</span>`;
+      cuerpo += `<span class="pro-lag-tag">${ccs.map((cc) => `${cc.desc} · lag ${cc.lag}d · r=${cc.r}`).join(" / ")}</span>`;
+      cuerpo += `<br><span class="pro-lag-desc">${ccs.length === 1 ? P.relLinea(NV[src], sig[0].dst, sig[0].lag, sig[0].dir) : P.relLineaGrupo(NV[src], sig)}</span>`;
       cuerpo += `</div>`;
     }
   }
