@@ -4543,7 +4543,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "127"; // v127: auditoría 16 — un criterio para todos los pares, reacciones en los dos sentidos, grupos por fuerza; precursores sin lo común
+const PRO_CACHE_VERSION = "141"; // v141: "qué va junto" en un párrafo por respuesta
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5320,7 +5320,7 @@ const TPRO = {
       c2f2Titulo: "lo que pensás y lo que sentís",
       c2f2MismoDia: (fuerza) => `Los días que pensás más en positivo de lo habitual, también sentís más atracción. Es una relación ${fuerza}.`,
       c2f2MismoDiaNeg: (fuerza) => `Los días que pensás más en positivo de lo habitual, sentís más rechazo. Es una relación ${fuerza}.`,
-      c2f2Estable: "Aparece igual en las dos mitades de tu historial.",
+      c2f2Estable: "Aparece en las dos mitades de tu historial.",
       c2f2Evento: (con, sin) => `Cuando te pasa algo —una ganancia o una pérdida— van ${con > sin ? "más" : "menos"} juntos que en los días tranquilos.`,
       mismoDiaTitulo: "relaciones del mismo día",
       otrasTitulo: "otras relaciones del mismo día",
@@ -5332,7 +5332,12 @@ const TPRO = {
         return `Los días que vas más hacia ${polos[0]} de lo habitual, también vas más ${lista}: las ${cuantas} van juntas.`;
       },
       oculta: "Sin descontar tu rutina semanal no se ve.",
-      eventosTitulo: "ante una pérdida o una ganancia",
+      eventosTitulo: "los días con una pérdida o una ganancia",
+      tendencia: (polos) => {
+        const h = polos.map((x) => `hacia ${x}`);
+        const lista = h.length > 1 ? `${h.slice(0, -1).join(", ")} y ${h[h.length - 1]}` : h[0];
+        return `Esos días también se ve una tendencia ${lista}, que todavía no alcanza para afirmarla.`;
+      },
       reaccion: (ev, polo) => `Los días con una ${ev} vas más hacia ${polo} que en un día tranquilo.`,
       quienMasSiente: (ev) => `Ante una ${ev}, se mueve más lo que sentís que lo que pensás.`,
       quienMasPiensa: (ev) => `Ante una ${ev}, se mueve más lo que pensás que lo que sentís.`,
@@ -5360,11 +5365,11 @@ const TPRO = {
         const X = { M1: "tu actividad", F1: "tu expansión", sueno: "tus horas de sueño" }[x] || x;
         return `Con ${X} en un punto medio vas más hacia ${polo} que en los dos extremos.`;
       },
-      rachaSi: (a, b) => `Después de varios días seguidos más hacia ${a} de lo habitual, vienen días más hacia ${b}.`,
-      rachas: "rachas",
+      rachaSi: (a, b) => `Después de 3 o más días seguidos más hacia ${a} de lo habitual, vas más hacia ${b} que después de solo 1 o 2.`,
+      rachas: (largas, cortas) => (relFin(cortas) ? `${largas} rachas largas · ${cortas} cortas` : `${largas} rachas`),
       lagTitulo: "relaciones con días de diferencia",
       comoTitulo: "cómo se obtuvieron",
-      comoLeer: (total) => `Cada día se compara con tus días iguales de la semana: un martes contra tus martes de siempre. Se hicieron ${total} pruebas juntas y acá aparece solo lo que las pasó, salió igual en las dos mitades de tu historial y tiene un tamaño que importa. C1 con C2, y C1 con M2, comparten preguntas en sus fórmulas, así que no se cuentan.`,
+      comoLeer: (total) => `Cada día se compara con tus días iguales de la semana: un martes contra tus martes de siempre. Se hicieron ${total} pruebas juntas y acá aparece solo lo que las pasó, apareció en las dos mitades de tu historial y tiene un tamaño que importa. C1 con C2, y C1 con M2, comparten preguntas en sus fórmulas, así que no se cuentan.`,
       fuerza: (r) => { const a = Math.abs(r); return a >= 0.6 ? "muy fuerte" : a >= 0.4 ? "clara" : a >= 0.25 ? "moderada" : "débil"; },
     },
     secClustering: "tus tipos de día",
@@ -5455,7 +5460,7 @@ const TPRO = {
     introObservaciones: "Cambios puntuales que el análisis detectó en tus últimos días, en una línea cada uno.",
     introRelaciones: "Cuando una variable se mueve, ¿alguna otra la sigue días después? Correlación con retardo — no implica causa.",
     introClustering: "Tus días agrupados por parecido entre sí, mirando las 6 variables a la vez. Los grupos salen de tus propios datos, y cada día se archiva en el más cercano. Ojo con una cosa: el nombre de un grupo es el promedio de todos sus días, así que puede no describir a un día en particular — por eso tu último día aparece primero, con su propia lectura. (Las fases, más abajo, miran en cambio períodos que duran varios días.)",
-    introPrecursores: "¿Qué pasó en los 2 días previos a tus días más marcados? Se comparan las 6 variables y tu sueño contra lo normal en tu historial. La frase en cursiva resume el nivel de actividad previo (conciencia + fuerza + actividad juntas); las líneas de abajo muestran cada variable por separado. Correlación, no causa — la lectura es tuya.",
+    introPrecursores: (dias) => `Qué venía pasando en los días anteriores a tus días más marcados, del día antes hasta ${dias} días antes. Esos días previos se comparan con tus días normales del mismo día de la semana, para que la rutina no cuente, y aparece solo lo que se repite antes de esos días más de lo que daría el azar. Asociación, no causa.`,
     introPredictibilidad: "¿Qué tan bien se puede anticipar cada variable? 100% = sigue un patrón fiable (reloj) · 0% = solo se puede observar (clima).",
     introHmm: (K) => `Tu vida agrupada en ${K} fases que duran varios días. A diferencia de los tipos de día — donde cada día se mira solo —, acá importa la permanencia: cuánto dura cada fase y hacia dónde suele pasar después. La cantidad de fases la elige el análisis probando de 2 a 5 y quedándose con la que mejor explica tus datos.`,
     introVocabulario: "Los ítems singulares, fuera de las curvas: qué se repite, qué aparece junto más de lo que el azar explica, y qué es raro. La interpretación es tuya.",
@@ -5534,46 +5539,16 @@ const TPRO = {
       m2pos: "días de ganancia",
       m2neg: "días de pérdida",
     },
-    precPatrones: {
-      tension: {
-        alto: "Tus días de mayor tensión llegan tras días de actividad por encima de lo normal — cuanto más te movés, más se tensa la cuerda entre lo que hacés y lo que querés.",
-        bajo: "Tus días de mayor tensión llegan tras días de baja actividad — la tensión se acumula en la quietud, no en el movimiento.",
-        neutro: "Tus días de tensión no vienen anunciados por tu actividad previa: aparecen cuando aparecen.",
-      },
-      c2bajo: {
-        alto: "Tus días de pensamientos más bajos suelen llegar DESPUÉS de días de actividad y expansión por encima de lo normal — patrón de sobreexigencia → caída.",
-        bajo: "Tus días de pensamientos más bajos suelen llegar tras días de actividad por debajo de lo normal — la baja externa precede a la baja interna.",
-        neutro: "Tus días de pensamientos bajos no vienen anunciados por tu nivel de actividad previo.",
-      },
-      c2alto: {
-        alto: "Tus mejores días de pensamiento llegan tras días ya activos y expansivos — el impulso se acumula: la actividad alimenta tu claridad.",
-        bajo: "Tus mejores días de pensamiento llegan después de días tranquilos o de recogimiento — el descanso incuba tu claridad.",
-        neutro: "Tus mejores días no dependen del nivel de actividad previo — aparecen sin receta visible.",
-      },
-      f2bajo: {
-        alto: "Tus días de emociones negativas suelen venir tras días de alta actividad — el costo emocional aparece con retraso.",
-        bajo: "Tus días de emociones negativas llegan tras días de baja actividad — el repliegue precede al malestar.",
-        neutro: "Tus emociones negativas no se anuncian en tu actividad previa.",
-      },
-      f2alto: {
-        alto: "Tus días de emociones más positivas llegan tras días activos y expansivos — el movimiento hacia afuera te levanta el ánimo.",
-        bajo: "Tus días de emociones más positivas llegan tras días de calma o recogimiento — el ánimo se recupera en el reposo.",
-        neutro: "Tus mejores días emocionales no dependen de tu actividad previa — llegan por su cuenta.",
-      },
-      m2pos: {
-        alto: "Tus ganancias tienden a llegar tras días de actividad elevada — el movimiento previo abre las oportunidades.",
-        bajo: "Tus ganancias suelen llegar tras días tranquilos — aparecen sin haberlas empujado.",
-        neutro: "Tus ganancias no muestran relación con tu actividad previa.",
-      },
-      m2neg: {
-        alto: "Tus días de pérdida tienden a llegar tras días de actividad elevada — más movimiento, más exposición.",
-        bajo: "Tus pérdidas suelen llegar tras días de baja actividad e inercia.",
-        neutro: "Tus pérdidas no muestran relación con tu actividad previa.",
-      },
+    precDias: (n, ep) => (ep && ep < n ? `— tus ${n} días más marcados, en ${ep} episodios` : `— tus ${n} días más marcados`),
+    precHallazgo: (variable, desvio, tramo) => `${variable}: ${desvio} que lo habitual ${tramo}`,
+    precSueno: (h, menos, tramo) => `sueño: ${h}h ${menos ? "menos" : "más"} que lo habitual ${tramo}`,
+    precTendencia: (partes) => `también se ve, todavía sin confirmar: ${partes.join(" · ")}`,
+    precAvance: (ep, tipo) => `Se están juntando tus días marcados: ${ep} episodios de ${tipo}. Cuantos más episodios, mejor se distingue un aviso del azar.`,
+    precTramo: ([desde, hasta]) => {
+      if (desde === hasta) return desde === 1 ? "el día anterior" : `${desde} días antes`;
+      if (desde === 1) return `en los ${hasta} días previos`;
+      return `entre ${desde} y ${hasta} días antes`;
     },
-    precDias: (n) => `— tus ${n} días más marcados`,
-    precHallazgo: (variable, desvio) => `${variable}: ${desvio} que lo normal en los 2 días previos`,
-    precSueno: (antes, norma, diff) => `sueño de las 2 noches previas: ${antes}h · lo normal ${norma}h · diferencia ${diff}h`,
 
     // ── Predictibilidad ──
     predEtiquetas: { reloj: "reloj", clima: "clima", mixto: "mixto", estable: "estable" },
@@ -5603,6 +5578,38 @@ const TPRO = {
     vocNotaPct: "Los porcentajes son sobre el total de sentimientos que registraste: qué parte de tu vida emocional ocupa cada uno.",
     vocNotaFiltro: (probadas, descartadas) => `Se miraron ${probadas} combinaciones y solo quedan las que no se explican por azar. Con tantos intentos algo siempre coincide, así que cada una se mide contra lo que habría dado el azar solo${descartadas > 0 ? `; ${descartadas} ${descartadas === 1 ? "quedó afuera" : "quedaron afuera"} por no llegar` : ""}.`,
     vocCruce: (a, b, juntos, diasA) => `De tus ${diasA} días con <strong>${a}</strong>, <strong>${juntos}</strong> tuvieron también ${b}.`,
+    vocFueLabels: { fFuerza: "fuerza", fImpotencia: "impotencia" },
+    // Cómo se nombra cada cantidad: [texto, plural, femenino].
+    vocSujetos: {
+      cPos: ["tus pensamientos positivos", true, false], cMundo: ["tus pensamientos sobre el mundo", true, false],
+      fExp: ["tu expansión", false, true], fAtr: ["tu atracción", false, true],
+      fArm: ["tu armonía", false, true], fAvr: ["tu rechazo", false, false],
+      sueno: ["tus horas de sueño", true, true], actividad: ["tus horas de actividad", true, true],
+      descanso: ["tus horas de descanso", true, true],
+    },
+    vocSujetoInt: (nombre) => [`la intensidad de ${nombre}`, false, true],
+    // Todo lo que va con una misma respuesta, en un solo párrafo.
+    vocGrupo: (a, diasA, pares, invs, cants, subens) => {
+      const y = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
+      const frases = [];
+      const dias = [];
+      if (pares.length) dias.push(y(pares.map((x, i) => (i === 0 ? `<strong>${x.juntos}</strong> tuvieron también ${x.b}` : `<strong>${x.juntos}</strong> ${x.b}`))));
+      if (invs.length) dias.push(y(invs.map((x) => (x.juntos === 0 ? `ninguno tuvo ${x.b}` : `solo <strong>${x.juntos}</strong> ${x.juntos === 1 ? "tuvo" : "tuvieron"} ${x.b}`))));
+      if (dias.length) frases.push(`De tus ${diasA} días con <strong>${a}</strong>, ${dias.join("; ")}.`);
+      if (cants.length) {
+        const una = (c) => {
+          const [suj, pl, fem] = c.suj;
+          const num = `${c.con}${c.unidad} contra ${c.sin}${c.unidad}`;
+          return `${suj} ${pl ? "son" : "es"} más ${(c.sube ? "alt" : "baj") + (fem ? "a" : "o") + (pl ? "s" : "")}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
+        };
+        frases.push(`${dias.length ? "Esos días" : `Los días con <strong>${a}</strong>`} ${y(cants.map(una))}.`);
+      }
+      if (subens.length) {
+        const [sa, pa] = subens[0].sujA;
+        frases.push(`Cuando ${pa ? "suben" : "sube"} ${sa}, ${y(subens.map(({ suj: [sb, pb], igual }) => `${igual ? (pb ? "suben" : "sube") : (pb ? "bajan" : "baja")} ${sb}`))}.`);
+      }
+      return frases.join(" ");
+    },
     // El grado ("algo", "bastante", "mucho") viene de la proporción entre los
     // dos lados: así la frase cambia de tono en vez de aparecer y desaparecer.
     vocGrado: { algo: "algo más", bastante: "bastante más", mucho: "mucho más" },
@@ -5678,7 +5685,7 @@ const TPRO = {
       c2f2Titulo: "what you think and what you feel",
       c2f2MismoDia: (fuerza) => `On days you think more positively than usual, you also feel more attraction. It's a ${fuerza} relationship.`,
       c2f2MismoDiaNeg: (fuerza) => `On days you think more positively than usual, you feel more rejection. It's a ${fuerza} relationship.`,
-      c2f2Estable: "It shows up the same in both halves of your history.",
+      c2f2Estable: "It shows up in both halves of your history.",
       c2f2Evento: (con, sin) => `When something happens to you —a gain or a loss— they move ${con > sin ? "more" : "less"} together than on quiet days.`,
       mismoDiaTitulo: "same-day relationships",
       otrasTitulo: "other same-day relationships",
@@ -5690,7 +5697,12 @@ const TPRO = {
         return `On days you lean more toward ${polos[0]} than usual, you also lean more ${lista}: the ${cuantas} go together.`;
       },
       oculta: "Without taking out your weekly routine it doesn't show.",
-      eventosTitulo: "after a loss or a gain",
+      eventosTitulo: "days with a loss or a gain",
+      tendencia: (polos) => {
+        const h = polos.map((x) => `toward ${x}`);
+        const lista = h.length > 1 ? `${h.slice(0, -1).join(", ")} and ${h[h.length - 1]}` : h[0];
+        return `On those days there is also a tendency ${lista}, not yet enough to state it.`;
+      },
       reaccion: (ev, polo) => `On days with a ${ev} you lean more toward ${polo} than on a quiet day.`,
       quienMasSiente: (ev) => `After a ${ev}, what you feel moves more than what you think.`,
       quienMasPiensa: (ev) => `After a ${ev}, what you think moves more than what you feel.`,
@@ -5718,11 +5730,11 @@ const TPRO = {
         const X = { M1: "your activity", F1: "your expansion", sueno: "your hours of sleep" }[x] || x;
         return `With ${X} at a middle point you lean more toward ${polo} than at either extreme.`;
       },
-      rachaSi: (a, b) => `After several days in a row leaning more toward ${a} than usual, days leaning more toward ${b} follow.`,
-      rachas: "streaks",
+      rachaSi: (a, b) => `After 3 or more days in a row leaning more toward ${a} than usual, you lean more toward ${b} than after just 1 or 2.`,
+      rachas: (largas, cortas) => (relFin(cortas) ? `${largas} long streaks · ${cortas} short` : `${largas} streaks`),
       lagTitulo: "relationships a few days apart",
       comoTitulo: "how these were found",
-      comoLeer: (total) => `Each day is compared with your same weekdays: a Tuesday against your usual Tuesdays. ${total} tests were run together, and only what passed them, came out the same in both halves of your history and is large enough to matter appears here. C1 with C2, and C1 with M2, share questions in their formulas, so they don't count.`,
+      comoLeer: (total) => `Each day is compared with your same weekdays: a Tuesday against your usual Tuesdays. ${total} tests were run together, and only what passed them, showed up in both halves of your history and is large enough to matter appears here. C1 with C2, and C1 with M2, share questions in their formulas, so they don't count.`,
       fuerza: (r) => { const a = Math.abs(r); return a >= 0.6 ? "very strong" : a >= 0.4 ? "clear" : a >= 0.25 ? "moderate" : "weak"; },
     },
     secClustering: "your types of days",
@@ -5807,7 +5819,7 @@ const TPRO = {
     introObservaciones: "Specific changes the analysis detected in your recent days, one line each.",
     introRelaciones: "When one variable moves, does another follow days later? Lagged correlation — it does not imply cause.",
     introClustering: "Your days grouped by similarity, looking at all 6 variables at once. The groups emerge from your own data, and each day is filed into the nearest one. One caveat: a group's name is the average of all its days, so it may not describe any particular day — which is why your last day appears first, with a reading of its own. (Phases, further down, look at multi-day periods instead.)",
-    introPrecursores: "What happened in the 2 days before your most marked days? All 6 variables and your sleep are compared against your personal norm. The line in italics summarizes the prior activity level (awareness + force + activity together); the lines below show each variable separately. Correlation, not cause — the reading is yours.",
+    introPrecursores: (dias) => `What was going on in the days before your most marked days, from the day before up to ${dias} days before. Those prior days are compared with your normal days on the same weekday, so the routine doesn't count, and only what repeats before those days more than chance would give appears. Association, not cause.`,
     introPredictibilidad: "How well can each variable be anticipated? 100% = follows a reliable pattern (clock) · 0% = can only be observed (weather).",
     introHmm: (K) => `Your life grouped into ${K} phases that last several days. Unlike types of days — where each day is seen alone — here persistence matters: how long each phase lasts and where it usually goes next. The number of phases is chosen by the analysis, trying 2 to 5 and keeping the one that best explains your data.`,
     introVocabulario: "The singular items, outside the curves: what repeats, what appears together more than chance explains, and what is rare. The interpretation is yours.",
@@ -5878,46 +5890,16 @@ const TPRO = {
       m2pos: "days of gain",
       m2neg: "days of loss",
     },
-    precPatrones: {
-      tension: {
-        alto: "Your most tense days arrive after days of above-normal activity — the more you move, the tighter the cord between what you do and what you want.",
-        bajo: "Your most tense days arrive after low-activity days — tension builds in stillness, not in movement.",
-        neutro: "Your tense days are not announced by your prior activity: they appear when they appear.",
-      },
-      c2bajo: {
-        alto: "Your lowest-thought days tend to arrive AFTER days of activity and expansion above your norm — an overexertion → crash pattern.",
-        bajo: "Your lowest-thought days tend to arrive after days of activity below your norm — the outer low precedes the inner low.",
-        neutro: "Your low-thought days are not announced by your prior activity level.",
-      },
-      c2alto: {
-        alto: "Your best thinking days arrive after already active, expansive days — momentum accumulates: activity feeds your clarity.",
-        bajo: "Your best thinking days arrive after quiet or withdrawn days — rest incubates your clarity.",
-        neutro: "Your best days don't depend on prior activity — they appear without a visible recipe.",
-      },
-      f2bajo: {
-        alto: "Your negative-emotion days tend to come after high-activity days — the emotional cost arrives with a delay.",
-        bajo: "Your negative-emotion days arrive after low-activity days — withdrawal precedes the unease.",
-        neutro: "Your negative emotions are not announced by your prior activity.",
-      },
-      f2alto: {
-        alto: "Your most positive emotional days arrive after active, expansive days — moving outward lifts your mood.",
-        bajo: "Your most positive emotional days arrive after calm or withdrawn days — mood recovers in rest.",
-        neutro: "Your best emotional days don't depend on prior activity — they arrive on their own.",
-      },
-      m2pos: {
-        alto: "Your gains tend to arrive after days of elevated activity — prior movement opens the opportunities.",
-        bajo: "Your gains tend to arrive after quiet days — they appear without having been pushed.",
-        neutro: "Your gains show no relationship with your prior activity.",
-      },
-      m2neg: {
-        alto: "Your loss days tend to arrive after days of elevated activity — more movement, more exposure.",
-        bajo: "Your losses tend to arrive after days of low activity and inertia.",
-        neutro: "Your losses show no relationship with your prior activity.",
-      },
+    precDias: (n, ep) => (ep && ep < n ? `— your ${n} most marked days, in ${ep} episodes` : `— your ${n} most marked days`),
+    precHallazgo: (variable, desvio, tramo) => `${variable}: ${desvio} than usual ${tramo}`,
+    precSueno: (h, menos, tramo) => `sleep: ${h}h ${menos ? "less" : "more"} than usual ${tramo}`,
+    precTendencia: (partes) => `also visible, not yet confirmed: ${partes.join(" · ")}`,
+    precAvance: (ep, tipo) => `Your marked days are adding up: ${ep} episodes of ${tipo}. The more episodes, the better a warning sign can be told from chance.`,
+    precTramo: ([desde, hasta]) => {
+      if (desde === hasta) return desde === 1 ? "the day before" : `${desde} days before`;
+      if (desde === 1) return `in the ${hasta} prior days`;
+      return `${desde} to ${hasta} days before`;
     },
-    precDias: (n) => `— your ${n} most marked days`,
-    precHallazgo: (variable, desvio) => `${variable}: ${desvio} than normal in the 2 prior days`,
-    precSueno: (antes, norma, diff) => `sleep on the 2 prior nights: ${antes}h · your norm ${norma}h · difference ${diff}h`,
 
     predEtiquetas: { reloj: "clock", clima: "weather", mixto: "mixed", estable: "stable" },
     predSinEvidencia:
@@ -5945,6 +5927,36 @@ const TPRO = {
     vocNotaPct: "Percentages are out of all the feelings you logged: what share of your emotional life each one takes up.",
     vocNotaFiltro: (probadas, descartadas) => `${probadas} combinations were examined and only the ones chance does not explain are kept. With that many tries something always lines up, so each one is measured against what chance alone would have given${descartadas > 0 ? `; ${descartadas} did not make it` : ""}.`,
     vocCruce: (a, b, juntos, diasA) => `Of your ${diasA} days with <strong>${a}</strong>, <strong>${juntos}</strong> also had ${b}.`,
+    vocFueLabels: { fFuerza: "strength", fImpotencia: "powerlessness" },
+    vocSujetos: {
+      cPos: ["your positive thoughts", true], cMundo: ["your thoughts about the world", true],
+      fExp: ["your expansion", false], fAtr: ["your attraction", false],
+      fArm: ["your harmony", false], fAvr: ["your rejection", false],
+      sueno: ["your hours of sleep", true], actividad: ["your hours of activity", true],
+      descanso: ["your hours of rest", true],
+    },
+    vocSujetoInt: (nombre) => [`the intensity of ${nombre}`, false],
+    vocGrupo: (a, diasA, pares, invs, cants, subens) => {
+      const y = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
+      const frases = [];
+      const dias = [];
+      if (pares.length) dias.push(y(pares.map((x, i) => (i === 0 ? `<strong>${x.juntos}</strong> also had ${x.b}` : `<strong>${x.juntos}</strong> ${x.b}`))));
+      if (invs.length) dias.push(y(invs.map((x) => (x.juntos === 0 ? `none had ${x.b}` : `only <strong>${x.juntos}</strong> had ${x.b}`))));
+      if (dias.length) frases.push(`Of your ${diasA} days with <strong>${a}</strong>, ${dias.join("; ")}.`);
+      if (cants.length) {
+        const una = (c) => {
+          const [suj, pl] = c.suj;
+          const num = `${c.con}${c.unidad} vs ${c.sin}${c.unidad}`;
+          return `${suj} ${pl ? "are" : "is"} ${c.sube ? "higher" : "lower"}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
+        };
+        frases.push(`${dias.length ? "On those days" : `On days with <strong>${a}</strong>`} ${y(cants.map(una))}.`);
+      }
+      if (subens.length) {
+        const [sa, pa] = subens[0].sujA;
+        frases.push(`When ${sa} ${pa ? "go" : "goes"} up, ${y(subens.map(({ suj: [sb, pb], igual }) => `${sb} ${pb ? "go" : "goes"} ${igual ? "up" : "down"}`))}.`);
+      }
+      return frases.join(" ");
+    },
     vocGrado: { algo: "somewhat more", bastante: "considerably more", mucho: "far more" },
     vocEspejos: {
       erroresAciertos: (a, b, g) => `You log errors on ${a} days and successes on ${b} — you record ${g} ${a > b ? "of what goes wrong than what goes right" : "of what goes right than what goes wrong"}.`,
@@ -6921,6 +6933,17 @@ function diasDominantes(idxs, fechas) {
 // Espejo, no oráculo: muestra el patrón; la interpretación es del usuario.
 
 const VOCAB_MIN_DIAS = 20;
+// Qué va junto: una respuesta entra si al menos 10 días es distinta de lo de
+// siempre; se muestra desde r = 0,4; hasta 12 líneas.
+const VOCAB_MIN_DISTINTOS = 10;
+const VOCAB_VER_R = 0.4;
+const VOCAB_MAX_CRUCES = 12;
+const VOCAB_PCT = ["cPos", "cMundo", "fExp", "fAtr", "fArm", "fAvr"];
+const VOCAB_HORAS = ["sueno", "actividad", "descanso"];
+const VOCAB_FUE = ["fFuerza", "fImpotencia"];
+// Cómo fue el día (esforzado, inercia, relajado) no se cruza con las horas de
+// sueño, actividad y descanso: dicen lo mismo, cómo se pasó el día.
+const VOCAB_COMO_DIA = ["mEsforzado", "mInercia", "mRelajado"];
 
 const VOCAB_LABELS_COG = {
   cErrores: "errores", cAciertos: "aciertos", cContemplativo: "contemplativo",
@@ -7202,6 +7225,234 @@ function corrSeDistingue(r, n) {
   return Math.abs(z) > se;
 }
 
+// ── Palabras: qué se distingue de verdad ──────────────────────────────────
+// Elegir entre cientos de palabras las que más se destacan en un grupo de días
+// siempre encuentra alguna: en diarios sin ninguna relación con las variables,
+// las palabras "precursoras" salían en 40 de 40 historiales y el índice de
+// palabras en todos. Estas dos pruebas hacen con las palabras lo mismo que el
+// resto del análisis hace con los números:
+//  - cada palabra se compara con lo que se escribe en días de referencia del
+//    mismo día de la semana (los sábados contra otros sábados);
+//  - se tiene en cuenta que las palabras vienen en rachas (un tema dura unos
+//    días) y los grupos de días también: eso vale por menos datos;
+//  - todas las palabras probadas pasan juntas por la corrección por muchas
+//    pruebas, y lo que se muestra tiene que aparecer en las dos mitades del
+//    historial;
+//  - solo se prueban palabras que aparecen en al menos DIARIO_MIN_PRUEBA notas:
+//    con menos no hay con qué distinguir nada.
+const DIARIO_MIN_PRUEBA = 5;
+
+// ¿Aparece la palabra en los días del grupo más de lo que se esperaría?
+// palabrasCal[t]: Set de palabras de la nota del día t del calendario (null
+// sin nota). grupo[t]: true (del grupo), false (referencia), null (no cuenta).
+//
+// La prueba es exacta y de dos grupos: dadas las notas que tienen la palabra,
+// ¿cuántas caen en el grupo y cuántas en la referencia? Se cuenta por
+// separado en cada día de la semana (los sábados con los sábados), y se suman. No se
+// compara contra una "tasa normal" fija: con pocas notas de referencia esa
+// tasa sale en cero por azar, y entonces cualquier aparición en el grupo
+// parecía extraordinaria (40 de 40 diarios sin relación mostraban palabras).
+// La memoria (temas que duran unos días, grupos de días seguidos) se cobra
+// después, achicando la evidencia. La memoria de la palabra se mide en los
+// días de referencia: medida en todos los días incluía la propia señal (una
+// palabra que aparece antes de cada día marcado se repite al ritmo de esos
+// días) y se la cobraba como si fuera memoria.
+//
+// Agrega una prueba por palabra a la familia `fam` (una cola) con efecto =
+// logaritmo de cuántas veces más aparece que lo esperado.
+// (lnComb, el logaritmo de las combinaciones, está más abajo, con pCoincidencia.)
+function diarioPalabrasGrupo(palabrasCal, grupo, dowCal, candidatas, fam, meta) {
+  const N = palabrasCal.length, mid = Math.floor(N / 2);
+  const G = grupo.map((g, t) => (g === null || g === undefined || !palabrasCal[t] ? null : g ? 1 : 0));
+  const estrato = (t) => dowCal[t];
+  const n1 = Array(7).fill(0), n0 = Array(7).fill(0);
+  for (let t = 0; t < N; t++) { if (G[t] === 1) n1[estrato(t)]++; else if (G[t] === 0) n0[estrato(t)]++; }
+  const nGrupo = n1.reduce((a, b) => a + b, 0), nRef = n0.reduce((a, b) => a + b, 0);
+  if (nGrupo < 8 || nRef < 20) return [];
+  const pruebas = [];
+  for (const w of candidatas) {
+    const a = Array(7).fill(0), m = Array(7).fill(0);
+    const Wref = Array(N).fill(null);
+    let nPares = 0;
+    for (let t = 0; t < N; t++) {
+      if (G[t] === null) continue;
+      const tiene = palabrasCal[t].has(w);
+      if (G[t] === 0) Wref[t] = tiene ? 1 : 0;
+      nPares++;
+      if (tiene) { m[estrato(t)]++; if (G[t] === 1) a[estrato(t)]++; }
+    }
+    // Distribución exacta del total en el grupo: suma de hipergeométricas.
+    let dist = [1];
+    let O = 0, E = 0;
+    for (let k = 0; k < 7; k++) {
+      if (!m[k]) continue;
+      const Nk = n1[k] + n0[k];
+      O += a[k];
+      E += (n1[k] * m[k]) / Nk;
+      const lo = Math.max(0, m[k] - n0[k]), hi = Math.min(m[k], n1[k]);
+      const pmf = [];
+      const den = lnComb(Nk, m[k]);
+      for (let x = 0; x <= hi; x++) pmf.push(x < lo ? 0 : Math.exp(lnComb(n1[k], x) + lnComb(n0[k], m[k] - x) - den));
+      const nueva = Array(dist.length + hi).fill(0);
+      for (let i = 0; i < dist.length; i++) if (dist[i]) for (let x = lo; x <= hi; x++) nueva[i + x] += dist[i] * pmf[x];
+      dist = nueva;
+    }
+    if (E <= 0) continue; // la palabra no aparece en ningún día que cuente
+    let pExacta = 0;
+    for (let i = O; i < dist.length; i++) pExacta += dist[i];
+    pExacta = Math.min(1, Math.max(pExacta, 1e-300));
+    // Memoria: la misma prueba, con menos evidencia. Se pasa el p exacto a
+    // desvíos de una normal, se lo achica por la raíz del factor y se vuelve.
+    // Por mitad del historial: lo que cayó en el grupo contra lo esperado.
+    const OH = [0, 0], EH = [0, 0];
+    for (let t = 0; t < N; t++) {
+      if (G[t] !== 1) continue;
+      const k = estrato(t), h = t < mid ? 0 : 1;
+      EH[h] += m[k] / (n1[k] + n0[k]);
+      if (palabrasCal[t].has(w)) OH[h]++;
+    }
+    const f = relFactor(G, Wref, nPares);
+    let p = pExacta;
+    if (f > 1 && pExacta < 0.5) p = relPZ(relZdeP(2 * pExacta) / Math.sqrt(f)) / 2;
+    const lift = O / E;
+    const mitades = OH.map((o, h) => (o >= 2 && EH[h] > 0 ? Math.log(o / EH[h]) : null));
+    pruebas.push(fam.agregar(p, Math.log(Math.max(O, 0.5) / E), mitades,
+      { ...meta, palabra: w, obs: O, esp: E, lift, nGrupo }));
+  }
+  return pruebas;
+}
+// Palabras precursoras, con el episodio como unidad. Una palabra repetida en
+// las tres notas antes de un mismo día marcado es un solo episodio, no tres:
+// contando notas, una palabra que apareció antes de apenas 2 episodios (6
+// notas) salía confirmada en 4 de cada 10 diarios de vocabulario chico.
+// Cada ventana previa (los `hasta` días antes de un episodio) se compara con
+// ventanas de control del mismo largo: las que terminan el mismo día de la
+// semana, en días que no son de ningún episodio ni de sus ventanas previas, y
+// con la misma cantidad de notas (una ventana con 3 notas tiene más chances de
+// contener cualquier palabra que una con 1). Las ventanas de control que
+// terminan días seguidos se pisan y comparten notas (una nota entra hasta en
+// tres): por eso valen por menos ventanas, y la prueba lo descuenta más
+// abajo. Usar solo ventanas que no se pisan deja tan pocas por día de la
+// semana que una palabra plantada de verdad se encontraba en 2 de 5 diarios
+// en vez de 5 de 5.
+// El día de cada ventana de control tiene que estar registrado: de un día sin
+// registro no se sabe si fue un día normal.
+// Un tema que dura no es un aviso repetido: si entre un episodio y el
+// siguiente la palabra no dejó de aparecer (no pasaron más de `hasta` días
+// con alguna nota sin ella), los dos cuentan una vez. Una palabra que estuvo
+// en dos temporadas, con tres episodios en cada una, son 2 coincidencias, no
+// 6.
+// La pregunta es, en cada grupo de ventanas iguales: dadas las ventanas que
+// tienen la palabra, ¿cuántas son previas a un episodio? Prueba exacta, como
+// diarioPalabrasGrupo. Efecto = logaritmo de cuántas veces más que lo
+// esperado; obs = episodios con la palabra.
+function diarioPalabrasEpisodios(palabrasCal, episodios, ocupados, dowCal, hasta, candidatas, fam, meta, observado = null) {
+  const N = palabrasCal.length, mid = Math.floor(N / 2);
+  const notasEn = (fin) => { // notas en [fin-hasta+1, fin], o -1 si se sale
+    if (fin - hasta + 1 < 0) return -1;
+    let c = 0;
+    for (let t = fin - hasta + 1; t <= fin; t++) if (palabrasCal[t]) c++;
+    return c;
+  };
+  const ventanas = []; // { fin, grupo: 1|0, estrato, mitad }
+  const esEpisodio = new Set(episodios.map((ep) => ep.dia));
+  for (const ep of episodios) {
+    const c = notasEn(ep.dia - 1);
+    if (c > 0) ventanas.push({ fin: ep.dia - 1, grupo: 1, estrato: dowCal[ep.dia] * 4 + c, mitad: ep.dia < mid ? 0 : 1 });
+  }
+  for (let t = hasta; t < N; t++) {
+    if (esEpisodio.has(t) || (observado && !observado[t])) continue;
+    let libre = true;
+    for (let d = t - hasta; d <= t; d++) if (ocupados[d]) { libre = false; break; }
+    if (!libre) continue;
+    const c = notasEn(t - 1);
+    if (c > 0) ventanas.push({ fin: t - 1, grupo: 0, estrato: dowCal[t] * 4 + c, mitad: t < mid ? 0 : 1 });
+  }
+  const n1 = {}, n0 = {};
+  for (const v of ventanas) (v.grupo ? n1 : n0)[v.estrato] = ((v.grupo ? n1 : n0)[v.estrato] || 0) + 1;
+  const nGrupo = ventanas.filter((v) => v.grupo).length, nCtrl = ventanas.length - nGrupo;
+  if (nGrupo < 8 || nCtrl < 20) return [];
+  const pruebas = [];
+  for (const w of candidatas) {
+    const a = {}, m = {};
+    const tiene = (v) => { for (let t = v.fin - hasta + 1; t <= v.fin; t++) if (palabrasCal[t] && palabrasCal[t].has(w)) return true; return false; };
+    const conPalabra = ventanas.map(tiene);
+    // Temporadas de la palabra: se corta cuando pasan más de `hasta` días y
+    // en el medio hay alguna nota sin ella.
+    const temporada = Array(N).fill(-1);
+    let nTemp = -1, ultima = -1, sinEllaDesde = false;
+    for (let t = 0; t < N; t++) {
+      if (!palabrasCal[t]) continue;
+      if (!palabrasCal[t].has(w)) { sinEllaDesde = true; continue; }
+      if (ultima < 0 || (t - ultima > hasta && sinEllaDesde)) nTemp++;
+      temporada[t] = nTemp; ultima = t; sinEllaDesde = false;
+    }
+    // Episodios que repiten una temporada ya contada: no entran en la prueba.
+    const repetido = ventanas.map(() => false);
+    const n1w = { ...n1 };
+    const vistas = new Set();
+    let nRep = 0;
+    ventanas.map((v, i) => i).filter((i) => ventanas[i].grupo && conPalabra[i])
+      .sort((x, y) => ventanas[x].fin - ventanas[y].fin)
+      .forEach((i) => {
+        const v = ventanas[i];
+        let id = -1;
+        for (let t = v.fin - hasta + 1; t <= v.fin; t++) if (temporada[t] >= 0) { id = temporada[t]; break; }
+        if (vistas.has(id)) { repetido[i] = true; n1w[v.estrato]--; nRep++; } else vistas.add(id);
+      });
+    ventanas.forEach((v, i) => { if (conPalabra[i] && !repetido[i]) { m[v.estrato] = (m[v.estrato] || 0) + 1; if (v.grupo) a[v.estrato] = (a[v.estrato] || 0) + 1; } });
+    let dist = [1], O = 0, E = 0;
+    const OH = [0, 0], EH = [0, 0];
+    for (const k of Object.keys(m)) {
+      const k1 = n1w[k] || 0, k0 = n0[k] || 0, mk = m[k], Nk = k1 + k0;
+      if (!k1) continue;
+      O += a[k] || 0;
+      E += (k1 * mk) / Nk;
+      const lo = Math.max(0, mk - k0), hi = Math.min(mk, k1);
+      const den = lnComb(Nk, mk);
+      const pmf = [];
+      for (let x = 0; x <= hi; x++) pmf.push(x < lo ? 0 : Math.exp(lnComb(k1, x) + lnComb(k0, mk - x) - den));
+      const nueva = Array(dist.length + hi).fill(0);
+      for (let i = 0; i < dist.length; i++) if (dist[i]) for (let x = lo; x <= hi; x++) nueva[i + x] += dist[i] * pmf[x];
+      dist = nueva;
+    }
+    if (E <= 0) continue;
+    // Por mitad: episodios con la palabra contra lo esperado.
+    ventanas.forEach((v, i) => {
+      if (!v.grupo || repetido[i]) return;
+      const k = v.estrato, Nk = (n1w[k] || 0) + (n0[k] || 0);
+      EH[v.mitad] += (m[k] || 0) / Nk;
+      if (conPalabra[i]) OH[v.mitad]++;
+    });
+    let p = 0;
+    for (let i = O; i < dist.length; i++) p += dist[i];
+    p = Math.min(1, Math.max(p, 1e-300));
+    // Las ventanas de control que se pisan comparten notas, y un tema que
+    // dura días hace que las vecinas se parezcan: valen por menos ventanas.
+    // Cuántas, sale de cuánto se parecen las de control seguidas (sumando
+    // mientras el parecido sea positivo), y la prueba se achica en esa medida.
+    const ctrl = [];
+    ventanas.forEach((v, i) => { if (!v.grupo) ctrl.push(conPalabra[i] ? 1 : 0); });
+    const ac = relAcf(ctrl);
+    let sAc = 0;
+    for (const r of ac) { if (!(r > 0)) break; sAc += r; }
+    const nG = nGrupo - nRep;
+    const f = (1 / nG + (1 + 2 * sAc) / nCtrl) / (1 / nG + 1 / nCtrl);
+    if (f > 1 && p < 0.5) p = relPZ(relZdeP(2 * p) / Math.sqrt(f)) / 2;
+    const mitades = OH.map((o, h) => (o >= 2 && EH[h] > 0 ? Math.log(o / EH[h]) : null));
+    pruebas.push(fam.agregar(p, Math.log(Math.max(O, 0.5) / E), mitades,
+      { ...meta, palabra: w, obs: O, esp: E, lift: O / E, nGrupo, memoria: f, repetidos: nRep }));
+  }
+  return pruebas;
+}
+
+// Las que pasaron: confirmadas, con tamaño (aparecen al menos `minLift`
+// veces más que lo esperado, en al menos 4 notas del grupo), ordenadas.
+function diarioPalabrasQuePasan(pruebas, minLift) {
+  return pruebas.filter((t) => t.estado === "confirmado" && t.lift >= minLift && t.obs >= 4)
+    .sort((a, b) => a.p - b.p);
+}
+
 function calcularDiario(registros, scores, fechas = null) {
   const n = registros.length;
   const conNota = [];
@@ -7220,6 +7471,24 @@ function calcularDiario(registros, scores, fechas = null) {
   // en el momento de mostrar. Ningún conteo cambia.
   const superficie = mapaSuperficie(conNota.map((x) => x.txt));
   const sup = (p) => superficie[p] || p;
+
+  // Las notas en su día del calendario, para las pruebas de palabras.
+  const diasCal = fechas && fechas.length === n ? diasDesdeInicio(fechas, n) : registros.map((_, i) => i);
+  const Ncal = n ? diasCal[n - 1] + 1 : 0;
+  const d0Cal = fechas && fechas.length === n ? new Date(fechas[0]) : null;
+  const dowCal = Array.from({ length: Ncal }, (_, t) => {
+    if (!d0Cal) return t % 7;
+    const d = new Date(d0Cal); d.setDate(d.getDate() + t); return d.getDay();
+  });
+  const palabrasCal = Array(Ncal).fill(null);
+  for (const { i, txt } of conNota) {
+    const set = palabrasCal[diasCal[i]] || new Set();
+    for (const t of tokenizarNota(txt)) if (!stop.has(t) && t.length >= 3) set.add(t);
+    palabrasCal[diasCal[i]] = set;
+  }
+  const cuentaPal = {};
+  for (const set of palabrasCal) if (set) for (const t of set) cuentaPal[t] = (cuentaPal[t] || 0) + 1;
+  const candidatas = Object.keys(cuentaPal).filter((t) => cuentaPal[t] >= DIARIO_MIN_PRUEBA);
 
   // ── Etapa 1: metadatos. Cuándo y cuánto escribe ──
   const largos = conNota.map((x) => x.txt.length);
@@ -7319,36 +7588,25 @@ function calcularDiario(registros, scores, fechas = null) {
       .slice(0, 12);
     if (top.length > 0) out.frecuentes = top.map(([p, c]) => ({ palabra: sup(p), n: c }));
 
-    // Vocabulario por estado: palabras propias de cada estado
+    // Vocabulario por estado: palabras que aparecen más en los días de cada
+    // estado que en los días de los otros estados (ver diarioPalabrasGrupo).
     if (scores) {
       const coh = calcularCoherencia(scores);
       if (coh && coh.estados && coh.estados.length > 0) {
-        const estadoDe = {};
-        for (const e of coh.estados) estadoDe[e.idx] = e.nombre;
-        const porEstado = {};
-        for (const { i, txt } of conNota) {
-          const est = estadoDe[i];
-          if (!est) continue;
-          if (!porEstado[est]) porEstado[est] = { notas: 0, freq: {} };
-          porEstado[est].notas++;
-          const vistos = new Set();
-          for (const t of tokenizarNota(txt)) {
-            if (stop.has(t) || t.length < 3 || vistos.has(t)) continue;
-            vistos.add(t);
-            porEstado[est].freq[t] = (porEstado[est].freq[t] || 0) + 1;
-          }
+        const estadoCal = Array(Ncal).fill(null);
+        for (const e of coh.estados) if (diasCal[e.idx] !== undefined) estadoCal[diasCal[e.idx]] = e.nombre;
+        const fam = relFamilia();
+        const porEstado = [];
+        for (const est of [...new Set(coh.estados.map((e) => e.nombre))]) {
+          const grupo = estadoCal.map((x) => (x === null ? null : x === est));
+          const notas = grupo.filter((g, t) => g === true && palabrasCal[t]).length;
+          porEstado.push({ est, notas, pruebas: diarioPalabrasGrupo(palabrasCal, grupo, dowCal, candidatas, fam, { grupo: est }) });
         }
+        fam.cerrar();
         const vocabEstados = [];
-        for (const [est, d] of Object.entries(porEstado)) {
-          if (d.notas < 6) continue;
-          // palabras sobre-representadas frente al global
-          const props = Object.entries(d.freq)
-            .filter(([p, c]) => c >= 2)
-            .map(([p, c]) => ({ p, lift: (c / d.notas) / ((freq[p] || 1) / nNotas), c }))
-            .filter((x) => x.lift >= 1.5)
-            .sort((a, b) => b.lift - a.lift)
-            .slice(0, 5);
-          if (props.length >= 2) vocabEstados.push({ estado: est, notas: d.notas, palabras: props.map((x) => sup(x.p)) });
+        for (const { est, notas, pruebas } of porEstado) {
+          const pasan = diarioPalabrasQuePasan(pruebas, 1.5).slice(0, 5);
+          if (pasan.length) vocabEstados.push({ estado: est, notas, palabras: pasan.map((t) => sup(t.palabra)) });
         }
         if (vocabEstados.length > 0) out.vocabEstados = vocabEstados;
       }
@@ -7357,70 +7615,71 @@ function calcularDiario(registros, scores, fechas = null) {
 
   // ── Palabras por cuadrante de tensión ──
   // Impulso, deber, contención y repliegue son la distinción más propia del
-  // sistema. Ver con qué palabras habla cada uno es donde más se nota.
+  // sistema. Ver con qué palabras habla cada uno es donde más se nota. Cada
+  // cuadrante contra los demás días con nota (ver diarioPalabrasGrupo).
   if (nNotas >= DIARIO_MIN_VOCAB && scores) {
     const serieT = calcularSerieTension(scores, n);
-    const porCuad = {};
-    const globalFreq = {};
-    for (const { i, txt } of conNota) {
-      const vistos = new Set();
-      for (const t of tokenizarNota(txt)) {
-        if (stop.has(t) || t.length < 3 || vistos.has(t)) continue;
-        vistos.add(t);
-        globalFreq[t] = (globalFreq[t] || 0) + 1;
-      }
-      const c = serieT.cuadrante[i];
-      if (!c) continue;
-      if (!porCuad[c]) porCuad[c] = { notas: 0, freq: {} };
-      porCuad[c].notas++;
-      for (const t of vistos) porCuad[c].freq[t] = (porCuad[c].freq[t] || 0) + 1;
+    const cuadCal = Array(Ncal).fill(null);
+    for (let i = 0; i < n; i++) if (serieT.cuadrante[i]) cuadCal[diasCal[i]] = serieT.cuadrante[i];
+    const fam = relFamilia();
+    const porCuad = [];
+    for (const c of [...new Set(cuadCal.filter(Boolean))]) {
+      const grupo = cuadCal.map((x, t) => (palabrasCal[t] ? x === c : null));
+      const notas = grupo.filter((g) => g === true).length;
+      porCuad.push({ c, notas, pruebas: diarioPalabrasGrupo(palabrasCal, grupo, dowCal, candidatas, fam, { grupo: c }) });
     }
+    fam.cerrar();
     const cuadrantes = [];
-    for (const [c, d] of Object.entries(porCuad)) {
-      if (d.notas < 5) continue;
-      const props = Object.entries(d.freq)
-        .filter(([, k]) => k >= 2)
-        .map(([p, k]) => ({ p, lift: (k / d.notas) / ((globalFreq[p] || 1) / nNotas) }))
-        .filter((x) => x.lift >= 1.5)
-        .sort((a, b) => b.lift - a.lift)
-        .slice(0, 5);
-      if (props.length >= 2) cuadrantes.push({ cuadrante: c, notas: d.notas, palabras: props.map((x) => sup(x.p)) });
+    for (const { c, notas, pruebas } of porCuad) {
+      const pasan = diarioPalabrasQuePasan(pruebas, 1.5).slice(0, 5);
+      if (pasan.length) cuadrantes.push({ cuadrante: c, notas, palabras: pasan.map((t) => sup(t.palabra)) });
     }
     if (cuadrantes.length > 0) out.vocabTension = cuadrantes;
   }
 
   // ── Índice inverso: qué pasó los días en que aparece cada palabra ──
   // Invierte la pregunta habitual. En vez de "¿qué palabras preceden a X?",
-  // responde "¿cómo fueron tus días cuando escribiste esta palabra?".
+  // responde "¿cómo fueron tus días cuando escribiste esta palabra?". Cada
+  // variable, sin la semana, en los días con la palabra contra los otros días
+  // con nota; con la memoria de las dos cosas, todas las palabras y variables
+  // juntas en la corrección por muchas pruebas, y en las dos mitades del
+  // historial. Antes bastaba con medio desvío en 4 días, y salía siempre.
   if (nNotas >= DIARIO_MIN_VOCAB && scores) {
-    const freqP = {};
-    const diasDe = {};
-    for (const { i, txt } of conNota) {
-      const vistos = new Set();
-      for (const t of tokenizarNota(txt)) {
-        if (stop.has(t) || t.length < 3 || vistos.has(t)) continue;
-        vistos.add(t);
-        freqP[t] = (freqP[t] || 0) + 1;
-        if (!diasDe[t]) diasDe[t] = [];
-        diasDe[t].push(i);
+    const fam = relFamilia();
+    const pruebas = [];
+    const midCal = Math.floor(Ncal / 2);
+    for (let v = 0; v < 6; v++) {
+      const cal = Array(Ncal).fill(null);
+      scores[v].forEach((x, i) => { if (Number.isFinite(x)) cal[diasCal[i]] = x; });
+      const adj = relSinSemana(cal, dowCal);
+      const enNota = adj.map((x, t) => (palabrasCal[t] && relFin(x) ? x : null));
+      const sd = relDesvio(enNota);
+      if (!sd || enNota.filter(relFin).length < 20) continue;
+      for (const w of candidatas) {
+        const W = enNota.map((x, t) => (x === null ? null : palabrasCal[t].has(w) ? 1 : 0));
+        const A = [], B = [], AH = [[], []], BH = [[], []];
+        for (let t = 0; t < Ncal; t++) {
+          if (W[t] === null) continue;
+          const h = t < midCal ? 0 : 1;
+          if (W[t]) { A.push(enNota[t]); AH[h].push(enNota[t]); } else { B.push(enNota[t]); BH[h].push(enNota[t]); }
+        }
+        if (A.length < DIARIO_MIN_PRUEBA || B.length < 5) continue;
+        const d = relMedia(A) - relMedia(B);
+        const f = relFactor(W, enNota, A.length + B.length);
+        const z = d / (sd * Math.sqrt((1 / A.length + 1 / B.length) * f));
+        const mitades = [0, 1].map((h) => (AH[h].length >= 2 && BH[h].length >= 3 ? (relMedia(AH[h]) - relMedia(BH[h])) / sd : null));
+        pruebas.push(fam.agregar(relPZ(z), d / sd, mitades, { palabra: w, v, delta: d, n: A.length }));
       }
     }
-    const indice = [];
-    for (const [p, idxs] of Object.entries(diasDe)) {
-      if (idxs.length < 4) continue;
-      const perfil = [];
-      for (let v = 0; v < 6; v++) {
-        const mu = mean(scores[v]);
-        const sd = Math.sqrt(mean(scores[v].map((x) => (x - mu) ** 2))) || 1;
-        const rec = mean(idxs.map((i) => scores[v][i]));
-        perfil.push({ v, z: (rec - mu) / sd, delta: rec - mu });
-      }
-      perfil.sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
-      if (Math.abs(perfil[0].z) >= 0.5) {
-        indice.push({ palabra: sup(p), n: idxs.length, top: perfil[0] });
-      }
+    fam.cerrar();
+    const porPal = new Map();
+    for (const t of pruebas) {
+      if (t.estado !== "confirmado" || Math.abs(t.efecto) < 0.5) continue;
+      const prev = porPal.get(t.palabra);
+      if (!prev || Math.abs(t.efecto) > Math.abs(prev.efecto)) porPal.set(t.palabra, t);
     }
-    indice.sort((a, b) => Math.abs(b.top.z) - Math.abs(a.top.z));
+    const indice = [...porPal.values()].sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto))
+      .map((t) => ({ palabra: sup(t.palabra), n: t.n, top: { v: t.v, z: t.efecto, delta: t.delta } }));
     if (indice.length > 0) out.indicePalabras = indice.slice(0, 6);
   }
 
@@ -7429,77 +7688,41 @@ function calcularDiario(registros, scores, fechas = null) {
   // objetivos que usa el análisis de precursores numéricos, así el diario
   // responde las mismas preguntas que los números pero con palabras.
   if (nNotas >= DIARIO_MIN_PRECURSOR && scores) {
-    const notaEn = {};
-    for (const { i, txt } of conNota) notaEn[i] = txt;
-    // "La nota de uno o dos días antes" es la del día antes en el calendario.
-    // Los precursores numéricos ya se arreglaron; esto seguía mirando las dos
-    // ANOTACIONES anteriores, que con días sin escribir podían ser de la
-    // semana pasada. Mismo criterio que calcularPrecursores.
-    const diasD = fechas && fechas.length === n ? diasDesdeInicio(fechas, n) : null;
-    const porDiaD = new Map();
-    if (diasD) diasD.forEach((d, i) => { if (!porDiaD.has(d)) porDiaD.set(d, i); });
-    const notaDe = (i, k) => {
-      if (!diasD) return notaEn[i - k];
-      const j = porDiaD.get(diasD[i] - k);
-      return j === undefined ? undefined : notaEn[j];
-    };
-    const globalW = {};
-    for (const { txt } of conNota) {
-      const vistos = new Set();
-      for (const t of tokenizarNota(txt)) {
-        if (stop.has(t) || t.length < 3 || vistos.has(t)) continue;
-        vistos.add(t);
-        globalW[t] = (globalW[t] || 0) + 1;
-      }
-    }
-
-    const serieT = calcularSerieTension(scores, n);
-    const objetivos = [
-      { id: "c2bajo", serie: scores[1], dir: -1 },
-      { id: "c2alto", serie: scores[1], dir: 1 },
-      { id: "f2bajo", serie: scores[3], dir: -1 },
-      { id: "m2neg", serie: scores[5], dir: -1 },
-      { id: "m2pos", serie: scores[5], dir: 1 },
-      { id: "tension", serie: serieT.magnitud, dir: 1 },
-    ];
-
-    const resultados = [];
-    for (const obj of objetivos) {
-      const mu = mean(obj.serie);
-      const sd = Math.sqrt(mean(obj.serie.map((x) => (x - mu) ** 2))) || 1;
-      const dias = [];
-      for (let i = 2; i < n; i++) {
-        const z = (obj.serie[i] - mu) / sd;
-        if (obj.dir > 0 ? z >= 0.8 : z <= -0.8) dias.push(i);
-      }
-      if (dias.length < 5) continue;
-
-      const antes = {};
+    // Mismos días marcados y mismos episodios que los precursores numéricos
+    // (precEpisodios), con la ventana más ancha: las notas de los 3 días
+    // previos. Antes las palabras tomaban todo día a más de 0,8 desvíos, sin
+    // agrupar los seguidos, miraban 2 días, y no tenían a las emociones
+    // positivas como objetivo.
+    //
+    // Y se comparan con lo que se escribe en días normales del MISMO día de
+    // la semana, no con todo lo escrito. Si los domingos son tus días de
+    // pensamientos más bajos y los sábados escribís sobre la montaña,
+    // "montaña" aparece justo antes de esos domingos sin anunciar nada: es
+    // tu sábado. Contra el promedio de todas las notas salía como palabra
+    // precursora; contra los otros sábados, no. Y tiene que pasar la prueba
+    // de diarioPalabrasGrupo: elegir las que más se destacaban, sin prueba,
+    // daba palabras precursoras en 40 de 40 diarios sin ninguna relación.
+    const hastaP = PREC_HASTA;
+    const epi = precEpisodios(scores, n, fechas, hastaP);
+    const observadoCal = Array(Ncal).fill(false);
+    for (const t of diasCal) observadoCal[t] = true;
+    const fam = relFamilia();
+    const porObj = [];
+    for (const obj of epi.lista) {
+      // Días ocupados: los episodios de este tipo y sus ventanas previas. Las
+      // ventanas de control se arman con los demás días.
+      const ocupados = Array(Ncal).fill(false);
+      for (const ep of obj.episodios) for (let d = ep.dia - hastaP; d <= ep.ultimo; d++) if (d >= 0 && d < Ncal) ocupados[d] = true;
       let nAntes = 0;
-      for (const b of dias) {
-        for (const d of [1, 2]) {
-          const txt = notaDe(b, d);
-          if (!txt) continue;
-          nAntes++;
-          const vistos = new Set();
-          for (const t of tokenizarNota(txt)) {
-            if (stop.has(t) || t.length < 3 || vistos.has(t)) continue;
-            vistos.add(t);
-            antes[t] = (antes[t] || 0) + 1;
-          }
-        }
-      }
+      for (const ep of obj.episodios) for (let d = ep.dia - hastaP; d < ep.dia; d++) if (d >= 0 && palabrasCal[d]) nAntes++;
       if (nAntes < 12) continue;
-
-      const cand = Object.entries(antes)
-        .filter(([, c]) => c >= 5)
-        .map(([p, c]) => ({ p, lift: (c / nAntes) / ((globalW[p] || 1) / nNotas) }))
-        .filter((x) => x.lift >= 2.5)
-        .sort((a, b) => b.lift - a.lift)
-        .slice(0, 5);
-      if (cand.length >= 2) {
-        resultados.push({ id: obj.id, palabras: cand.map((x) => sup(x.p)), nDias: dias.length, nAntes });
-      }
+      porObj.push({ obj, nAntes, pruebas: diarioPalabrasEpisodios(palabrasCal, obj.episodios, ocupados, dowCal, hastaP, candidatas, fam, { id: obj.id }, observadoCal) });
+    }
+    fam.cerrar();
+    const resultados = [];
+    for (const { obj, nAntes, pruebas } of porObj) {
+      const pasan = diarioPalabrasQuePasan(pruebas, 2).slice(0, 5);
+      if (pasan.length) resultados.push({ id: obj.id, palabras: pasan.map((t) => sup(t.palabra)), nDias: obj.extremos.length, nAntes });
     }
     if (resultados.length > 0) out.precursorasPorObjetivo = resultados;
     else {
@@ -7566,7 +7789,161 @@ function filtrarPorEvidencia(items, pruebas, q) {
   return corte < 0 ? [] : ord.slice(0, corte + 1);
 }
 
-function calcularVocabulario(registros) {
+// ── Qué va junto el mismo día, entre todas las respuestas ──
+// Sentimientos, contenidos de lo que pensaste, fuerza e impotencia,
+// acontecimientos, los porcentajes y las horas. No depende del inventario de
+// sentimientos ni de las seis variables.
+// Cada respuesta se prueba tal como se anotó (su intensidad, con 0 cuando no
+// estuvo), y según cómo sea se dice de una manera:
+//  - las que faltan al menos 10 días y aparecen al menos 10 se cuentan por
+//    días ("de tus 18 días con…"), y el texto solo sale si, contando por
+//    días y sin el día de la semana, va para el mismo lado que la prueba;
+//  - los porcentajes y las horas son cantidades;
+//  - una respuesta que está casi todos los días también es una cantidad: su
+//    intensidad (ahí lo que varía es cuánto, no si está).
+// Se probó mirar solo si la respuesta estuvo o no (v139) y se perdía lo que
+// vive en la intensidad: con datos reales, molestia y crítica al mundo daban
+// 0,42 con la intensidad y 0,24 por sí o no; desgano y pérdida, 0,40 y 0,32.
+// Los días de más molestia son los de crítica al mundo.
+// Cada par, con la prueba de las relaciones: sin el día de la semana (si no,
+// el fin de semana junta todo lo que pasa el fin de semana: gozo con relajado
+// y con contemplativo), con N efectivo, la corrección por muchas pruebas,
+// igual en las dos mitades y solo desde r = 0,4, en los dos sentidos.
+// Los números que se muestran también van sin el día de la semana: los días
+// con la respuesta contra los demás días del mismo día de la semana. Con los
+// promedios tal cual, una respuesta que cae en ciertos días de la semana
+// podía mostrar lo contrario de lo que se probó.
+// No se cruzan los porcentajes y las horas entre sí: son las relaciones entre
+// las seis variables, que ya se dicen una vez.
+// Medido: con datos reales mezclados para romper toda relación, 0 de 200
+// muestran alguna línea; con historiales inventados sin relación (200 por
+// largo), 8 a los 90 días, 7 a los 120 y 0 a los 245, 365 y 730. Debajo de
+// 0,4 la prueba confirma algo falso en 1 de cada 4 mezclas: no se muestra.
+// No se miran relaciones de un día al siguiente entre respuestas: con las
+// relaciones rotas, esa prueba daba algo falso en 22 de 30 mezclas.
+function calcularRelacionesItems(registros, fechas = null) {
+  const n = registros.length;
+  if (n < REL_MIN_DIAS) return null;
+  const conFechas = fechas && fechas.length === n;
+  const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
+  const distintos = (vals) => {
+    const c = {};
+    let v = 0;
+    for (const x of vals) if (x !== null) { c[x] = (c[x] || 0) + 1; v++; }
+    return v - Math.max(0, ...Object.values(c));
+  };
+  const items = [];
+  const respuesta = (key, tipo, vals) => {
+    let pres = 0, aus = 0;
+    for (const x of vals) { if (x === null) continue; if (x > 0) pres++; else aus++; }
+    if (pres >= VOCAB_MIN_DISTINTOS && aus >= VOCAB_MIN_DISTINTOS) {
+      items.push({ key, tipo, clase: "pres", dias: pres, vals, esta: vals.map((x) => (x === null ? null : x > 0 ? 1 : 0)) });
+    } else if (aus < VOCAB_MIN_DISTINTOS && distintos(vals) >= VOCAB_MIN_DISTINTOS) {
+      items.push({ key, tipo, clase: "int", vals });
+    }
+  };
+  const cantidad = (key, tipo, vals) => {
+    if (distintos(vals) >= VOCAB_MIN_DISTINTOS) items.push({ key, tipo, clase: "cant", vals });
+  };
+  const sent = {};
+  for (const r of registros) for (const p of (r.pairs || [])) {
+    if (!p.nombre || p.nombre.length < 2) continue;
+    if (p.a > 0) sent[p.nombre[0]] = (sent[p.nombre[0]] || 0) + 1;
+    if (p.b > 0) sent[p.nombre[1]] = (sent[p.nombre[1]] || 0) + 1;
+  }
+  for (const nombre of Object.keys(sent).sort((x, y) => sent[y] - sent[x])) {
+    respuesta(nombre, "sent", registros.map((r) => {
+      for (const p of (r.pairs || [])) {
+        if (p.nombre?.[0] === nombre) return num(p.a) || 0;
+        if (p.nombre?.[1] === nombre) return num(p.b) || 0;
+      }
+      return 0;
+    }));
+  }
+  for (const k of Object.keys(VOCAB_LABELS_COG)) respuesta(k, "cog", registros.map((r) => num(r[k])));
+  for (const k of Object.keys(VOCAB_LABELS_MAT)) respuesta(k, "mat", registros.map((r) => num(r[k])));
+  for (const k of VOCAB_FUE) respuesta(k, "fue", registros.map((r) => num(r[k])));
+  for (const k of VOCAB_PCT) cantidad(k, "pct", registros.map((r) => num(r[k])));
+  for (const k of VOCAB_HORAS) cantidad(k, "horas", registros.map((r) => horasValidas(r[k])));
+  if (items.length < 2) return { cruces: [], pruebas: 0, descartados: 0 };
+
+  const dowReg = registros.map((_, i) => (conFechas ? new Date(fechas[i]).getDay() : i % 7));
+  for (const it of items) it.serie = conFechas ? serieCalendario(it.vals, fechas) : it.vals;
+  const N = items[0].serie.length;
+  const d0 = conFechas ? new Date(fechas[0]).getDay() : 0;
+  const dow = Array.from({ length: N }, (_, t) => (d0 + t) % 7);
+  const adj = items.map((it) => relSinSemana(it.serie, dow));
+  const fam = relFamilia(), pruebas = [];
+  for (let a = 0; a < items.length; a++) {
+    for (let b = a + 1; b < items.length; b++) {
+      if (items[a].clase === "cant" && items[b].clase === "cant") continue;
+      if ([[a, b], [b, a]].some(([x, y]) => VOCAB_COMO_DIA.includes(items[x].key) && items[y].tipo === "horas")) continue;
+      const aj = relCorrSerie(adj[a], adj[b]);
+      if (!relFin(aj.r) || aj.n < 20) continue;
+      const nef = relNEf(adj[a], adj[b], aj.n);
+      const mit = [0, 1].map((h) => relCorrSerie(relMitad(adj[a], h), relMitad(adj[b], h)).r);
+      pruebas.push(fam.agregar(relPR(aj.r, nef), aj.r, mit, { a, b }));
+    }
+  }
+  fam.cerrar();
+
+  // Cuánto cambia y entre los días con x y los días sin x, dentro del mismo
+  // día de la semana: lo mismo que mira la prueba.
+  const sinLaSemana = (x, y) => {
+    const s1 = Array(7).fill(0), n1 = Array(7).fill(0), s0 = Array(7).fill(0), n0 = Array(7).fill(0);
+    for (let i = 0; i < n; i++) {
+      if (x[i] === null || y[i] === null) continue;
+      const w = dowReg[i];
+      if (x[i] > 0) { s1[w] += y[i]; n1[w]++; } else { s0[w] += y[i]; n0[w]++; }
+    }
+    let suma = 0, peso = 0;
+    for (let w = 0; w < 7; w++) {
+      if (!n1[w] || !n0[w]) continue;
+      const om = (n1[w] * n0[w]) / (n1[w] + n0[w]);
+      suma += om * (s1[w] / n1[w] - s0[w] / n0[w]); peso += om;
+    }
+    return peso > 0 ? suma / peso : null;
+  };
+  const vistos = [];
+  let descartados = 0;
+  for (const t of pruebas) {
+    let linea = null;
+    if (t.estado === "confirmado" && Math.abs(t.efecto) >= VOCAB_VER_R) {
+      const A = items[t.a], B = items[t.b];
+      if (A.clase === "pres" && B.clase === "pres") {
+        const d = sinLaSemana(A.esta, B.esta);
+        if (d !== null && Math.sign(d) === Math.sign(t.efecto)) {
+          // Si van al revés, se cuenta desde la que aparece menos días.
+          const [X, Y] = t.efecto < 0 && B.dias < A.dias ? [B, A] : [A, B];
+          let juntos = 0;
+          for (let i = 0; i < n; i++) if (X.vals[i] > 0 && Y.vals[i] > 0) juntos++;
+          if (t.efecto < 0 || juntos >= 3) {
+            linea = { tipo: t.efecto > 0 ? "par" : "parInv", a: X.key, tipoA: X.tipo, b: Y.key, tipoB: Y.tipo, juntos, diasA: X.dias };
+          }
+        }
+      } else if (A.clase === "pres" || B.clase === "pres") {
+        const [X, Q] = A.clase === "pres" ? [A, B] : [B, A];
+        const d = sinLaSemana(X.vals, Q.vals);
+        let s = 0, c = 0;
+        for (let i = 0; i < n; i++) if (X.vals[i] > 0 && Q.vals[i] !== null) { s += Q.vals[i]; c++; }
+        if (d !== null && c > 0 && Math.sign(d) === Math.sign(t.efecto)) {
+          const tope = Q.tipo === "pct" ? 100 : Q.tipo === "horas" ? 24 : Infinity;
+          const fmt = (v) => (Q.tipo === "pct" ? String(Math.round(v)) : v.toFixed(1));
+          const con = fmt(s / c), sin = fmt(Math.min(tope, Math.max(0, s / c - d)));
+          if (con !== sin) linea = { tipo: "cant", a: X.key, tipoA: X.tipo, q: Q.key, tipoQ: Q.tipo, claseQ: Q.clase, con, sin, sube: d > 0, diasA: X.dias };
+        }
+      } else {
+        linea = { tipo: "suben", a: A.key, tipoA: A.tipo, claseA: A.clase, b: B.key, tipoB: B.tipo, claseB: B.clase, igual: t.efecto > 0 };
+      }
+    }
+    if (linea) vistos.push({ ...linea, r: t.efecto });
+    else if (t.p < 0.05) descartados++;
+  }
+  vistos.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
+  return { cruces: vistos.slice(0, VOCAB_MAX_CRUCES), pruebas: pruebas.length, descartados };
+}
+
+function calcularVocabulario(registros, fechas = null) {
   const n = registros.length;
   if (n < VOCAB_MIN_DIAS) return null;
 
@@ -7597,8 +7974,6 @@ function calcularVocabulario(registros) {
       intMedia: s.total / s.dias,
     }))
     .sort((a, b) => b.dias - a.dias);
-  if (inventario.length === 0) return null;
-
   // Diversidad emocional
   const divPorDia = registros.map((r) => {
     let c = 0;
@@ -7607,89 +7982,9 @@ function calcularVocabulario(registros) {
   });
   const diversidad = mean(divPorDia);
 
-  // ── Presencia binaria por día de cada sentimiento frecuente ──
-  const frecuentes = inventario.filter((s) => s.dias >= Math.max(6, n * 0.06)).map((s) => s.nombre);
-  const presencia = {};
-  for (const nom of frecuentes) {
-    presencia[nom] = registros.map((r) => {
-      for (const p of (r.pairs || [])) {
-        if (p.nombre?.[0] === nom && p.a > 0) return 1;
-        if (p.nombre?.[1] === nom && p.b > 0) return 1;
-      }
-      return 0;
-    });
-  }
-
-  // ── Cruces: sentimiento × contadores cognitivos y eventos materiales ──
-  // lift = P(A∧B) / (P(A)·P(B)) → cuántas veces más que el azar aparecen juntos
-  const cruces = [];
-  const dominios = [
-    { campos: Object.keys(VOCAB_LABELS_COG), tipo: "cog", minJuntos: 4 },
-    { campos: Object.keys(VOCAB_LABELS_MAT), tipo: "mat", minJuntos: 3 },
-  ];
-  // Cada combinación que se mira cuenta como una prueba, haya dado o no:
-  // es el número con el que después se corrige por haber probado tantas.
-  let pruebas = 0;
-  for (const nom of frecuentes) {
-    const pNom = mean(presencia[nom]);
-    for (const dom of dominios) {
-      for (const campo of dom.campos) {
-        const pres = registros.map((r) => ((r[campo] || 0) > 0 ? 1 : 0));
-        const pc = mean(pres);
-        if (pc < 0.03 || pc > 0.9) continue; // ni rarísimo ni omnipresente
-        pruebas++;
-        const juntos = mean(presencia[nom].map((x, t) => x * pres[t]));
-        if (juntos * n < dom.minJuntos) continue;
-        const lift = juntos / (pNom * pc);
-        if (lift >= 1.5) {
-          // Se guardan los dias de cada uno y las tasas: el texto se entiende
-          // mucho mejor como "5 de los 11 dias con X" que como un multiplicador.
-          const diasNom = Math.round(pNom * n);
-          const tasaCon = diasNom > 0 ? (juntos * n) / diasNom : 0;
-          const restoDias = n - diasNom;
-          const tasaResto = restoDias > 0 ? ((pc * n) - (juntos * n)) / restoDias : 0;
-          cruces.push({
-            sentimiento: nom, campoKey: campo, tipoCampo: dom.tipo, lift,
-            juntos: Math.round(juntos * n),
-            diasNom, tasaCon, tasaResto,
-            p: pCoincidencia(n, diasNom, Math.round(pc * n), Math.round(juntos * n)),
-            esperados: Math.round(pNom * pc * n * 10) / 10,
-          });
-        }
-      }
-    }
-  }
-  cruces.sort((a, b) => b.lift - a.lift);
-
-  // Co-ocurrencia entre sentimientos
-  const crucesSent = [];
-  for (let i = 0; i < frecuentes.length; i++) {
-    for (let j = i + 1; j < frecuentes.length; j++) {
-      const a = presencia[frecuentes[i]], b = presencia[frecuentes[j]];
-      pruebas++;
-      const juntos = mean(a.map((x, t) => x * b[t]));
-      if (juntos * n < 5) continue;
-      const lift = juntos / (mean(a) * mean(b));
-      if (lift >= 1.5) {
-        const dA = Math.round(mean(a) * n);
-        const dB = Math.round(mean(b) * n);
-        crucesSent.push({
-          sentimiento: frecuentes[i], campoKey: frecuentes[j], tipoCampo: "sent", lift,
-          juntos: Math.round(juntos * n),
-          diasNom: dA,
-          tasaCon: dA > 0 ? (juntos * n) / dA : 0,
-          tasaResto: (n - dA) > 0 ? (dB - juntos * n) / (n - dA) : 0,
-          p: pCoincidencia(n, dA, dB, Math.round(juntos * n)),
-          esperados: Math.round((dA * dB / n) * 10) / 10,
-        });
-      }
-    }
-  }
-  cruces.push(...crucesSent);
-  // Solo lo que no se explica por azar. Se ordena por fuerza de la evidencia
-  // —lo más sólido arriba— y no por el multiplicador, que premia a los
-  // hallazgos de pocos días.
-  const crucesFirmes = filtrarPorEvidencia(cruces, pruebas, CRUCE_Q);
+  // ── Qué va junto el mismo día: aparte, no depende de los sentimientos ──
+  const rel = calcularRelacionesItems(registros, fechas);
+  if (inventario.length === 0 && !(rel && rel.cruces.length)) return null;
 
   // ── Rarezas: sentimientos que aparecieron 1-3 veces ──
   const rarezas = inventario.filter((s) => s.dias <= 3);
@@ -7716,9 +8011,9 @@ function calcularVocabulario(registros) {
     n,
     inventario: inventario.slice(0, 12),
     diversidad,
-    cruces: crucesFirmes.slice(0, 8),
-    crucesPruebas: pruebas,
-    crucesDescartados: cruces.length - crucesFirmes.length,
+    cruces: rel ? rel.cruces : [],
+    crucesPruebas: rel ? rel.pruebas : 0,
+    crucesDescartados: rel ? rel.descartados : 0,
     rarezas,
     espejos,
   };
@@ -7730,203 +8025,410 @@ function calcularVocabulario(registros) {
 // Una diferencia de sueño de menos de una hora no se destaca.
 const PREC_SUENO_MIN = 1;
 const PRECURSOR_OBJETIVOS = [
-  // serie: índice en scores, o "tension" para la serie derivada de tensión
-  {
-    id: "tension", serie: "tension", dir: 1,
-    titulo: "días en tensión (fuerza contra deseo)",
-  },
-  {
-    id: "c2bajo", serie: 1, dir: -1,
-    titulo: "días de pensamientos bajos",
-    textos: {
-      alto: "Tus días de pensamientos más bajos suelen llegar DESPUÉS de días de actividad/expansión por encima de lo normal — patrón de sobreexigencia → caída.",
-      bajo: "Tus días de pensamientos más bajos suelen llegar tras días de actividad por debajo de lo normal — la baja externa precede a la baja interna.",
-      neutro: "Tus días de pensamientos bajos no vienen anunciados por tu nivel de actividad previo.",
-    },
-  },
-  {
-    id: "c2alto", serie: 1, dir: 1,
-    titulo: "tus mejores días (pensamientos altos)",
-    textos: {
-      alto: "Tus mejores días de pensamiento llegan tras días ya activos y expansivos — el impulso se acumula: la actividad alimenta tu claridad.",
-      bajo: "Tus mejores días de pensamiento llegan después de días tranquilos o de recogimiento — el descanso incuba tu claridad.",
-      neutro: "Tus mejores días no dependen del nivel de actividad previo — aparecen sin receta visible.",
-    },
-  },
-  {
-    id: "f2bajo", serie: 3, dir: -1,
-    titulo: "días de emociones negativas",
-    textos: {
-      alto: "Tus días de emociones negativas suelen venir tras días de alta actividad — el costo emocional aparece con retraso.",
-      bajo: "Tus días de emociones negativas llegan tras días de baja actividad — el repliegue precede al malestar.",
-      neutro: "Tus emociones negativas no se anuncian en tu actividad previa.",
-    },
-  },
-  {
-    id: "f2alto", serie: 3, dir: 1,
-    titulo: "días de emociones positivas",
-  },
-  {
-    id: "m2pos", serie: 5, dir: 1,
-    titulo: "días de ganancia",
-  },
-  {
-    id: "m2neg", serie: 5, dir: -1,
-    titulo: "días de pérdida",
-    textos: {
-      alto: "Tus días de pérdida tienden a llegar tras días de actividad elevada — más movimiento, más exposición.",
-      bajo: "Tus pérdidas suelen llegar tras días de baja actividad e inercia.",
-      neutro: "Tus pérdidas no muestran relación con tu actividad previa.",
-    },
-  },
+  // serie: índice en scores, o "tension" para la serie derivada de tensión.
+  // signo: el día tiene que tener ese signo para contar. Una ganancia es un
+  // día con ganancia neta, no uno de los días "menos malos" de alguien que
+  // solo anotó pérdidas: sin esto, un historial sin ninguna ganancia tenía
+  // 45 "días de ganancia" y hasta un precursor de ellos. Lo mismo vale para
+  // las emociones positivas y negativas. Pensamientos "bajos" y "altos" son
+  // relativos a lo propio y no llevan signo.
+  { id: "tension", serie: "tension", dir: 1, titulo: "días en tensión (fuerza contra deseo)" },
+  { id: "c2bajo", serie: 1, dir: -1, titulo: "días de pensamientos bajos" },
+  { id: "c2alto", serie: 1, dir: 1, titulo: "días de pensamientos altos" },
+  { id: "f2bajo", serie: 3, dir: -1, signo: -1, titulo: "días de emociones negativas" },
+  { id: "f2alto", serie: 3, dir: 1, signo: 1, titulo: "días de emociones positivas" },
+  { id: "m2pos", serie: 5, dir: 1, signo: 1, titulo: "días de ganancia" },
+  { id: "m2neg", serie: 5, dir: -1, signo: -1, titulo: "días de pérdida" },
 ];
 
-function calcularPrecursores(scores, n, registros, fechas = null) {
-  if (n < 30) return null;
-  // "El día antes" es el día antes en el calendario, no el registro anterior.
-  // Con días sin anotar, scores[v][i-1] podía ser de una semana atrás, y el
-  // análisis decía "el día previo a los días bajos venías con poca
-  // actividad" mirando un día cualquiera.
-  const diasP = fechas && fechas.length === n ? diasDesdeInicio(fechas, n) : null;
-  const porDiaP = new Map();
-  if (diasP) diasP.forEach((d, i) => { if (!porDiaP.has(d)) porDiaP.set(d, i); });
-  const antesDe = (i, k) => {
-    if (!diasP) return i - k >= 0 ? i - k : null;
-    const j = porDiaP.get(diasP[i] - k);
-    return j === undefined ? null : j;
+// Qué pasó antes de tus días más marcados, con el método de las relaciones:
+//  - se miran cinco ventanas: el día anterior, los 2 y los 3 anteriores, y
+//    el segundo y el tercer día antes solos; de cada variable queda la que
+//    muestra más. Una sola ventana fija pierde
+//    señales: una de 3 días diluye lo que pasa solo el día antes (a -0,74
+//    desvíos el día anterior le corresponden -0,43 en dos días), y una de 1
+//    no ve lo que se arma en varios. Elegir la mejor tiene un costo, y se
+//    cobra: el valor p se ajusta por la cantidad efectiva de ventanas
+//    distintas (se parecen entre sí, así que valen por menos de cinco). Lo que pasa con más días de diferencia lo busca el detector de
+//    relaciones con rezago;
+//  - los días previos se comparan con días normales del mismo día de la
+//    semana: el promedio de cada día de la semana se saca SIN la semana
+//    anterior a cada episodio ni el episodio mismo. Comparar contra el
+//    promedio de todo metía en "lo habitual" lo mismo que se estaba
+//    buscando, y una señal fuerte de 4 a 7 días antes aparecía, invertida,
+//    en los días inmediatos. Tampoco cuentan como normales los días previos
+//    a los episodios del tipo opuesto. Como "lo normal" sale de menos días,
+//    su propia imprecisión entra en la cuenta;
+//  - los días marcados que quedan a una ventana o menos de distancia son un
+//    mismo episodio y se cuentan una vez, desde el primero: así la ventana
+//    previa de un episodio nunca contiene otro día marcado del mismo tipo.
+//    Cada ventana arma sus episodios: con la del día anterior se separan más
+//    (con tus datos, 20 episodios de emociones negativas contra 13 con la de
+//    tres días);
+//  - todas las pruebas juntas pasan por la corrección por muchas pruebas de
+//    las relaciones, con PREC_Q, y lo que se muestra tiene que aparecer igual
+//    en las dos mitades del historial y tener un tamaño que importe.
+// No se mira la variable del propio día marcado ni las que comparten
+// preguntas con ella: que antes de un día de pensamientos bajos ya vinieras
+// pensando bajo es la memoria de la serie, no un aviso.
+// Además, el segundo y el tercer día antes solos: un aviso que aparece solo
+// dos días antes, con el día anterior normal, se diluía en los promedios que
+// empiezan el día anterior y a los 2 años se veía en 3 de cada 100
+// historiales; mirándolo solo, en 50.
+// La ventana del segundo y el tercer día juntos se midió y no agrega: un
+// aviso sostenido esos dos días ya se ve con estas cinco en 68 de cada 100
+// historiales de 2 años, y con ella en 70; los falsos no cambian.
+const PREC_TRAMOS = [[1, 1], [1, 2], [1, 3], [2, 2], [3, 3]];
+const PREC_HASTA = Math.max(...PREC_TRAMOS.map((t) => t[1]));
+// Una diferencia de menos de 3 puntos (en una escala de -100 a 100) no se
+// destaca aunque pase la prueba: en una variable que casi no se mueve, una
+// diferencia mínima puede dar muchos desvíos.
+const PREC_VER_ABS = 3;
+const PREC_ZONA = Math.max(7, PREC_HASTA); // días antes de un episodio que no cuentan como "normales"
+const PREC_MIN_EPISODIOS = 6;
+// Corrección por muchas pruebas de los precursores: 0,075 en vez del 0,05 de
+// las relaciones. Con las cinco ventanas, en historiales sin nada (300 por
+// largo, 6 meses, 1 y 2 años), alguno muestra un precursor falso: con 0,05 en
+// 1, 13 y 11; con 0,075 en 2, 15 y 17; con 0,10 en 4, 22 y 23 (hasta 8 de
+// cada 100). Con 0,075 un aviso de 1 desvío el día anterior se ve en 18 de
+// cada 100 al año y en 65 a los 2 años.
+// Con 1.000 historiales sin nada por largo, a 0,075: 17, 38 y 70 muestran
+// algún precursor falso (1,7%, 3,8% y 7,0%). Es la parte de historiales con
+// algo falso, no la parte de hallazgos falsos; en un historial sin nada, el
+// tope de esa parte es el mismo 7,5%.
+const PREC_Q = 0.075;
+const PREC_VER_EFECTO = 0.4; // en desvíos de la variable, ya sin la semana
+// El tipo de día opuesto a cada uno.
+const PREC_ESPEJOS = { c2bajo: "c2alto", c2alto: "c2bajo", f2bajo: "f2alto", f2alto: "f2bajo", m2neg: "m2pos", m2pos: "m2neg" };
+const PREC_EXCLUYE = {
+  tension: [2, 3], c2bajo: [1, 0], c2alto: [1, 0], f2bajo: [3], f2alto: [3], m2pos: [5, 0], m2neg: [5, 0],
+};
+
+// Lo que se compara entre episodios no son días sueltos sino promedios de
+// una ventana de w días, y dos de esos promedios se parecen más que dos días
+// sueltos a la misma distancia (con memoria 0,5, a 3 días: 0,28 contra
+// 0,125). Devuelve ese parecido para cada distancia D entre ventanas, a
+// partir de la autocorrelación día a día ac[k].
+function precParecidoVentanas(ac, w) {
+  const g = (d) => { const k = Math.abs(d); return k < ac.length ? ac[k] : 0; };
+  let base = 0;
+  for (let i = 0; i < w; i++) for (let j = 0; j < w; j++) base += g(i - j);
+  return (D) => {
+    if (D === 0) return 1;
+    let num = 0;
+    for (let i = 0; i < w; i++) for (let j = 0; j < w; j++) num += g(D + i - j);
+    return base > 0 ? Math.max(0, num / base) : 0;
   };
-  const NOMBRES = ["C1 conciencia", "C2 pensamientos", "F1 fuerza", "F2 emociones", "M1 actividad", "M2 ganancias"];
+}
+
+// Los días más marcados de cada tipo y sus episodios. Una sola definición:
+// la usan los precursores numéricos y las palabras del diario, para que los
+// dos hablen de los mismos días.
+function precEpisodios(scores, n, fechas = null, hasta = PREC_HASTA) {
+  const diasP = fechas && fechas.length === n ? diasDesdeInicio(fechas, n) : scores[0].map((_, i) => i);
   const K = Math.max(5, Math.round(n * 0.08));
-
-  // Sueño: usar solo días con dato (>0); requiere cobertura mínima del 60%
-  // Una noche de cero horas es la observación más informativa que hay para
-  // esto, y el filtro `> 0` la tiraba junto con los días sin contestar. Con
-  // ocho extremos precedidos por dos noches de 0h, el programa no encontraba
-  // nada: descartaba justo los días que tenían la señal.
-  const suenoVals = registros ? registros.map((r) => horasValidas(r.sueno)) : [];
-  const suenoHay = suenoVals.filter((s) => s !== null);
-  const suenoOk = suenoHay.length >= n * 0.6;
-  const suenoNorma = suenoOk ? mean(suenoHay) : 0;
-
-  const objetivos = [];
-  const omitidos = [];
   const serieTension = calcularSerieTension(scores, n);
+  const lista = [], omitidos = [];
   for (const obj of PRECURSOR_OBJETIVOS) {
     const serie = obj.serie === "tension" ? serieTension.magnitud : scores[obj.serie];
     const media = mean(serie);
-
-    // Los K días más extremos en la dirección del objetivo
-    const extremos = serie
-      .map((v, i) => ({ v, i }))
+    // Los K días más marcados, tal como los anotaste: son "tus días más
+    // marcados". La semana se descuenta en lo que pasó antes, no acá.
+    let extremos = serie.map((v, i) => ({ v, i }))
       .sort((a, b) => (obj.dir < 0 ? a.v - b.v : b.v - a.v))
-      .slice(0, K)
-      // Sirve el extremo que tenga anotado al menos uno de sus dos días
-      // previos de calendario. Sin eso no hay nada que mirar "antes".
-      .filter((e) => e.i >= 2 && (antesDe(e.i, 1) !== null || antesDe(e.i, 2) !== null));
-    if (extremos.length < 4) { omitidos.push(obj.id); continue; }
-
-    // Los extremos deben ser realmente distintos de un día promedio.
-    // Umbral relativo a la dispersión de CADA variable: un fijo dejaba afuera
-    // a las de escala chica (M2) mientras pasaba cualquier cosa en las grandes.
+      .slice(0, K);
+    if (obj.serie === "tension") extremos = extremos.filter((e) => e.v >= TENSION_LEVE);
+    if (obj.signo) extremos = extremos.filter((e) => (obj.signo > 0 ? e.v > 0 : e.v < 0));
     const sdSerie = Math.sqrt(mean(serie.map((x) => (x - media) ** 2))) || 1;
-    const mediaExtremos = mean(extremos.map((e) => e.v));
-    const umbralDist = Math.max(4, sdSerie * 0.5);
-    if (Math.abs(mediaExtremos - media) < umbralDist) {
-      omitidos.push(obj.id);
-      continue;
+    if (extremos.length < 4 ||
+        Math.abs(mean(extremos.map((e) => e.v)) - media) < Math.max(4, sdSerie * 0.5)) {
+      omitidos.push(obj.id); continue;
     }
-    // La serie de tensión vale 0 casi todos los días: sus "extremos" solo
-    // sirven si son tensiones de verdad, no ceros.
-    if (obj.serie === "tension" && extremos.filter((e) => e.v >= TENSION_LEVE).length < 4) {
-      omitidos.push(obj.id);
-      continue;
+    // Episodios: dos días marcados a una ventana o menos de distancia cuentan
+    // una vez. Así la ventana previa de un episodio no contiene otro día
+    // marcado (antes, a 3 días justos, la ventana del segundo incluía al
+    // primero, y lo que pasaba ESE día se contaba como aviso del siguiente).
+    const dias = [...new Set(extremos.map((e) => diasP[e.i]))].sort((a, b) => a - b);
+    const episodios = [];
+    for (const d of dias) {
+      if (episodios.length && d - episodios[episodios.length - 1].ultimo <= hasta) episodios[episodios.length - 1].ultimo = d;
+      else episodios.push({ dia: d, ultimo: d });
     }
-
-    // Desviación de cada variable 1-2 días antes vs su norma
-    const hallazgos = [];
-    const diffsActividad = [];
-    const desvios = Array(6).fill(null); // todos, pasen o no el umbral
-    for (let v = 0; v < 6; v++) {
-      const antes = [];
-      for (const { i } of extremos) {
-        for (const k of [1, 2]) {
-          const j = antesDe(i, k);
-          if (j !== null && Number.isFinite(scores[v][j])) antes.push(scores[v][j]);
-        }
-      }
-      if (antes.length < 4) continue;
-      const norma = mean(scores[v]);
-      const diff = mean(antes) - norma;
-      desvios[v] = diff;
-      if (v === 0 || v === 2 || v === 4) diffsActividad.push(diff);
-      if (Math.abs(diff) > 8) {
-        hallazgos.push({ v, variable: NOMBRES[v], antes: mean(antes), norma, diff });
-      }
-    }
-
-    // Sueño de las 1-2 noches previas
-    let sueno = null;
-    let suenoDesvio = null;
-    if (suenoOk) {
-      const antesS = [];
-      for (const { i } of extremos) {
-        for (const k of [1, 2]) {
-          const j = antesDe(i, k);
-          if (j !== null && suenoVals[j] !== null) antesS.push(suenoVals[j]);
-        }
-      }
-      if (antesS.length >= 4) {
-        const diffS = mean(antesS) - suenoNorma;
-        suenoDesvio = diffS;
-        if (Math.abs(diffS) >= PREC_SUENO_MIN) {
-          sueno = { antes: mean(antesS), norma: suenoNorma, diff: diffS };
-        }
-      }
-    }
-
-    // Clasificar patrón global por la actividad previa (C1+F1+M1)
-    const diffProm = mean(diffsActividad);
-    const patronKey = diffProm > 8 ? "alto" : diffProm < -8 ? "bajo" : "neutro";
-
-    objetivos.push({
-      id: obj.id,
-      patronKey,
-      hallazgos,
-      sueno,
-      desvios,
-      suenoDesvio,
-      nExtremos: extremos.length,
-    });
+    lista.push({ id: obj.id, extremos, episodios });
   }
+  return { diasP, lista, omitidos };
+}
+
+// Cuántas ventanas distintas valen las que se probaron. Las tres empiezan el
+// día anterior y se pisan (la de 3 días contiene a la de 1), así que sus
+// resultados se parecen: elegir la mejor de tres cuesta menos que tres
+// pruebas sueltas. La correlación entre los promedios de dos ventanas sale
+// de la memoria de la variable (ac[k]), y la cantidad efectiva, de los
+// autovalores de esa matriz (Li y Ji, 2005).
+function precVentanasEfectivas(ac, tramos) {
+  const M = tramos.length;
+  if (M <= 1) return 1;
+  const g = (d) => { const k = Math.abs(d); return k < ac.length ? ac[k] : 0; };
+  const suma = (A, B) => {
+    let s = 0;
+    for (let i = A[0]; i <= A[1]; i++) for (let j = B[0]; j <= B[1]; j++) s += g(i - j);
+    return s;
+  };
+  const C = tramos.map((A) => tramos.map((B) => suma(A, B) / Math.sqrt(suma(A, A) * suma(B, B))));
+  // Autovalores de una matriz simétrica chica (Jacobi).
+  const a = C.map((f) => f.slice());
+  for (let it = 0; it < 60; it++) {
+    let p = 0, q = 1, max = 0;
+    for (let i = 0; i < M; i++) for (let j = i + 1; j < M; j++) if (Math.abs(a[i][j]) > max) { max = Math.abs(a[i][j]); p = i; q = j; }
+    if (max < 1e-12) break;
+    const th = 0.5 * Math.atan2(2 * a[p][q], a[q][q] - a[p][p]);
+    const c = Math.cos(th), sn = Math.sin(th);
+    for (let k = 0; k < M; k++) {
+      const akp = a[k][p], akq = a[k][q];
+      a[k][p] = c * akp - sn * akq; a[k][q] = sn * akp + c * akq;
+    }
+    for (let k = 0; k < M; k++) {
+      const apk = a[p][k], aqk = a[q][k];
+      a[p][k] = c * apk - sn * aqk; a[q][k] = sn * apk + c * aqk;
+    }
+  }
+  let mEf = 0;
+  for (let i = 0; i < M; i++) {
+    const l = Math.round(Math.abs(a[i][i]) * 1e9) / 1e9; // 2,9999999 es 3
+    mEf += (l >= 1 ? 1 : 0) + (l - Math.floor(l));
+  }
+  return Math.min(M, Math.max(1, mEf));
+}
+
+// Promedio de la ventana [a, b] días antes del día `dia`. Solo con la ventana
+// completa: si falta uno de esos días no se sabe si lo que se ve es de 1, 2 o
+// 3 días, y una ventana "de 2 días" con un solo día anotado se describía
+// igual como de 2.
+function precMediaVentana(serie, dia, a, b) {
+  let s = 0;
+  for (let k = a; k <= b; k++) {
+    const t = dia - k;
+    if (t < 0 || !(serie[t] !== null && serie[t] !== undefined && Number.isFinite(serie[t]))) return null;
+    s += serie[t];
+  }
+  return s / (b - a + 1);
+}
+
+// De las ventanas probadas, cuál queda. Se elige entre las que podrían
+// mostrarse: con un tamaño que importa (al menos PREC_VER_EFECTO desvíos y la
+// diferencia mínima en las unidades de la variable) y que aparecen en las dos
+// mitades del historial; de ellas, la de menor p. Antes se elegía primero la
+// de menor p y después se miraba lo demás: si esa no alcanzaba, la variable
+// se descartaba aunque otra ventana sí sirviera. Si ninguna sirve, queda la
+// de menor p (no se va a mostrar, pero cuenta en la corrección). El costo de
+// haber mirado varias se cobra igual, por todas.
+function precElegirVentana(porVentana, esSueno) {
+  const minAbs = esSueno ? PREC_SUENO_MIN : PREC_VER_ABS;
+  const sirven = porVentana.filter((x) => Math.abs(x.efecto) >= PREC_VER_EFECTO && Math.abs(x.diff) >= minAbs &&
+    relReplica(x.efecto, x.mitades || [null, null], x.p));
+  const relevantes = sirven.length ? sirven
+    : porVentana.filter((x) => Math.abs(x.efecto) >= PREC_VER_EFECTO && Math.abs(x.diff) >= minAbs);
+  const entre = relevantes.length ? relevantes : porVentana;
+  return entre.reduce((x, y) => (y.p < x.p ? y : x));
+}
+
+function calcularPrecursores(scores, n, registros, fechas = null) {
+  if (n < 30) return null;
+  // Episodios de cada ventana (la más ancha es la de referencia: de ahí
+  // salen "lo normal" y la lista de tipos de día).
+  const porHasta = {};
+  for (const [, b] of PREC_TRAMOS) if (!porHasta[b]) porHasta[b] = precEpisodios(scores, n, fechas, b);
+  const { diasP, lista, omitidos } = porHasta[PREC_HASTA];
+  const N = diasP[n - 1] + 1;
+  const d0 = fechas && fechas.length === n ? new Date(fechas[0]) : null;
+  const dow = Array.from({ length: N }, (_, t) => {
+    if (!d0) return t % 7;
+    const d = new Date(d0); d.setDate(d.getDate() + t); return d.getDay();
+  });
+  const fin = (x) => x !== null && x !== undefined && Number.isFinite(x);
+  const alCal = (serie) => {
+    const c = Array(N).fill(null);
+    serie.forEach((x, i) => { if (fin(x)) c[diasP[i]] = x; });
+    return c;
+  };
+  // Cada valor menos el promedio de su día de la semana en los días normales
+  // (los que no están en "fuera").
+  const contraNormales = (c, fuera) => {
+    const su = Array(7).fill(0), cu = Array(7).fill(0);
+    c.forEach((x, t) => { if (fin(x) && !fuera[t]) { su[dow[t]] += x; cu[dow[t]]++; } });
+    return c.map((x, t) => (fin(x) && cu[dow[t]] >= 2 ? x - su[dow[t]] / cu[dow[t]] : null));
+  };
+  const desvioCrudo = (a) => {
+    const v = a.filter(fin);
+    if (v.length < 2) return 0;
+    const m = v.reduce((x, y) => x + y, 0) / v.length;
+    return Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / v.length);
+  };
+  const desvio = (a) => desvioCrudo(a) || 1;
+
+  // Predictores: las seis variables y el sueño (si hay cobertura).
+  const crudas = [0, 1, 2, 3, 4, 5].map((v) => ({ v, cal: alCal(scores[v]) }));
+  const suenoVals = registros ? registros.map((r) => horasValidas(r && r.sueno)) : [];
+  if (suenoVals.filter((x) => x !== null).length >= n * 0.6) crudas.push({ v: "sueno", cal: alCal(suenoVals) });
+
+  // Cuánto se parecen entre sí dos episodios cercanos. Con mucha memoria,
+  // diez episodios seguidos valen como pocos; sin esto, en historiales sin
+  // nada, una variable muy lenta daba "precursores" en 14 de cada 100.
+  // Primero la autocorrelación día a día de la variable en los días
+  // normales (sin los previos a los episodios, para no contar como memoria
+  // lo mismo que se prueba), sumada solo mientras es claramente positiva.
+  const ACF_MAX = 40;
+  const acfNormales = (serie) => {
+    const ac = [1];
+    let sigue = true;
+    for (let k = 1; k <= ACF_MAX; k++) {
+      if (sigue) {
+        const { r, n: nk } = relCorrSerie(serie, serie, k);
+        if (!(nk > 10 && relFin(r) && r > 2 / Math.sqrt(nk))) sigue = false;
+        else { ac.push(r); continue; }
+      }
+      ac.push(0);
+    }
+    return ac;
+  };
+  const mid = Math.floor(N / 2);
+  const fam = relFamilia(PREC_Q);
+  const candidatos = [];
+
+  for (const { id, extremos, episodios } of lista) {
+    // Días que no son "normales" para este tipo de episodio: la semana
+    // anterior a cada uno y el episodio mismo, y también los días previos a
+    // los episodios del tipo opuesto. Un día normal es el que no viene antes
+    // de un día marcado, ni para un lado ni para el otro: si no, lo que
+    // anuncia los días bajos queda dentro de "lo normal" de los altos y
+    // aparece ahí invertido.
+    const fuera = Array(N).fill(false);
+    for (const ep of episodios) {
+      for (let t = Math.max(0, ep.dia - PREC_ZONA); t <= Math.min(N - 1, ep.ultimo); t++) fuera[t] = true;
+    }
+    const opuesto = lista.find((o) => o.id === PREC_ESPEJOS[id]);
+    for (const ep of (opuesto ? opuesto.episodios : [])) {
+      for (let t = Math.max(0, ep.dia - PREC_HASTA); t <= Math.min(N - 1, ep.ultimo); t++) fuera[t] = true;
+    }
+    const excluye = PREC_EXCLUYE[id] || [];
+    const resultados = [];
+    for (const cr of crudas) {
+      if (excluye.includes(cr.v)) continue;
+      const serie = contraNormales(cr.cal, fuera);
+      const normales = serie.map((x, t) => (fuera[t] ? null : x));
+      // Una variable que, sin la semana, no se mueve en ningún día (por
+      // ejemplo, la misma rutina todas las semanas) no tiene qué anunciar.
+      // Sin este piso, una diferencia de 10⁻¹⁵ —el redondeo de la
+      // computadora— dividida por un desvío igual de chico daba
+      // "precursores" de casi un desvío. Si se mueve solo antes de los días
+      // marcados (siempre 8 horas de sueño menos esas noches, en 0) sí hay
+      // algo, y se mide contra el desvío de toda la serie.
+      let escala = 1;
+      for (const x of cr.cal) if (fin(x) && Math.abs(x) > escala) escala = Math.abs(x);
+      const sdTodo = desvioCrudo(serie);
+      if (!(sdTodo > 1e-6 * escala)) continue;
+      const sdNorm = desvioCrudo(normales);
+      const sdN = sdNorm > 1e-6 * escala ? sdNorm : sdTodo;
+      const ac = acfNormales(normales);
+      // Imprecisión de "lo normal": sale de nNorm días que además se parecen
+      // entre sí (memoria), así que valen por menos.
+      const nNorm = normales.filter(fin).length;
+      if (nNorm < 21) continue; // menos de tres semanas de días normales: no hay con qué comparar
+      const memoria = 1 + 2 * ac.slice(1).reduce((x, y) => x + y, 0);
+      const varBase = (sdN * sdN * memoria) / nNorm;
+      const porVentana = [];
+      for (const [a, b] of PREC_TRAMOS) {
+        const w = b - a + 1;
+        const deVentana = porHasta[b].lista.find((o) => o.id === id);
+        if (!deVentana) continue;
+        const porEp = [];
+        for (const ep of deVentana.episodios) {
+          const m = precMediaVentana(serie, ep.dia, a, b);
+          if (m !== null) porEp.push({ dia: ep.dia, m });
+        }
+        if (porEp.length < PREC_MIN_EPISODIOS) continue;
+        const ms = porEp.map((e) => e.m);
+        const m = ms.reduce((x, y) => x + y, 0) / ms.length;
+        const sd = desvio(ms) * Math.sqrt(ms.length / (ms.length - 1));
+        const parecido = precParecidoVentanas(ac, w);
+        let suma = 0;
+        for (const e1 of porEp) for (const e2 of porEp) suma += parecido(Math.abs(e1.dia - e2.dia));
+        const nEf = Math.max(3, Math.min(ms.length, (ms.length * ms.length) / suma));
+        const tt = m / Math.sqrt((sd * sd) / nEf + varBase);
+        const mitades = [0, 1].map((h) => {
+          const parte = porEp.filter((e) => (h === 0 ? e.dia < mid : e.dia >= mid)).map((e) => e.m);
+          return parte.length >= 3 ? parte.reduce((x, y) => x + y, 0) / parte.length / sdN : null;
+        });
+        porVentana.push({ tramo: [a, b], p: relPT(tt, nEf - 1), efecto: m / sdN, diff: m, mitades, nEpisodios: ms.length });
+      }
+      if (!porVentana.length) continue;
+      // La ventana que más muestra, con su p ajustado por haber elegido
+      // entre varias: 1 - (1 - p)^M, con M las ventanas efectivas.
+      const mejor = precElegirVentana(porVentana, cr.v === "sueno");
+      const mEf = precVentanasEfectivas(ac, porVentana.map((x) => x.tramo));
+      const pAj = Math.min(1, -Math.expm1(mEf * Math.log1p(-Math.min(mejor.p, 1 - 1e-12))));
+      resultados.push(fam.agregar(pAj, mejor.efecto, mejor.mitades,
+        { id, v: cr.v, tramo: mejor.tramo, diff: mejor.diff, nEpisodios: mejor.nEpisodios, pVentana: mejor.p, ventanas: mEf,
+          porVentana: porVentana.map(({ tramo, efecto, p }) => ({ tramo, efecto, p })) }));
+    }
+    candidatos.push({ id, nExtremos: extremos.length, nEpisodios: episodios.length, resultados });
+  }
+  fam.cerrar();
 
   // ── Lo que un tipo de día comparte con su opuesto no lo distingue ──
-  // Si tanto los días de pensamientos bajos como los de pensamientos altos
-  // llegan después de días de actividad, la actividad previa no anuncia ni
-  // unos ni otros: es lo que tienen en común, y no se dice. De cada tipo
-  // queda solo aquello en lo que sobresale y su opuesto no. Antes se
-  // mostraban los dos con la misma frase y, abajo, una lista de diferencias
-  // de pocas décimas.
-  const ESPEJOS = { c2bajo: "c2alto", c2alto: "c2bajo", f2bajo: "f2alto", f2alto: "f2bajo", m2neg: "m2pos", m2pos: "m2neg" };
+  // Si tanto los días de pensamientos bajos como los altos llegan después de
+  // lo mismo, eso no anuncia ni unos ni otros: no se dice. Se compara en la
+  // misma ventana.
   const porId = {};
-  for (const o of objetivos) porId[o.id] = o;
-  // Sobresale si el opuesto va para el otro lado, o va para el mismo pero
-  // con menos de la mitad.
-  const sobresale = (d, dOtro) =>
-    dOtro === null || dOtro === undefined ||
-    Math.sign(dOtro) !== Math.sign(d) || Math.abs(dOtro) < Math.abs(d) * 0.5;
+  for (const c of candidatos) porId[c.id] = c;
+  const sobresale = (t, otro) => {
+    const o = otro && otro.resultados.find((x) => x.v === t.v);
+    const ov = o && (o.porVentana || []).find((w) => w.tramo[0] === t.tramo[0] && w.tramo[1] === t.tramo[1]);
+    return !ov || Math.sign(ov.efecto) !== Math.sign(t.efecto) || Math.abs(ov.efecto) < Math.abs(t.efecto) * 0.5;
+  };
+  // Además de pasar la prueba, tiene que notarse en las unidades de la
+  // variable: 3 puntos en las seis variables, una hora en el sueño.
+  const seNota = (t) => (t.v === "sueno" ? Math.abs(t.diff) >= PREC_SUENO_MIN : Math.abs(t.diff) >= PREC_VER_ABS);
   const visibles = [];
-  for (const o of objetivos) {
-    const otro = porId[ESPEJOS[o.id]];
-    const hallazgos = otro ? o.hallazgos.filter((h) => sobresale(h.diff, otro.desvios[h.v])) : o.hallazgos;
-    const sueno = o.sueno && (!otro || sobresale(o.sueno.diff, otro.suenoDesvio)) ? o.sueno : null;
-    // La frase sobre la actividad previa: solo si dice algo ("no hay
-    // relación" no es un hallazgo) y su opuesto no recibe la misma.
-    const titular = o.patronKey !== "neutro" && (!otro || otro.patronKey !== o.patronKey) ? o.patronKey : null;
-    if (!titular && !hallazgos.length && !sueno) continue; // nada que decir
-    visibles.push({ id: o.id, patronKey: o.patronKey, titular, hallazgos, sueno, nExtremos: o.nExtremos });
+  for (const c of candidatos) {
+    const otro = porId[PREC_ESPEJOS[c.id]];
+    const firmes = c.resultados.filter((t) =>
+      t.estado === "confirmado" && Math.abs(t.efecto) >= PREC_VER_EFECTO && sobresale(t, otro) && seNota(t))
+      .sort((x, y) => Math.abs(y.efecto) - Math.abs(x.efecto));
+    const hallazgos = firmes.filter((t) => t.v !== "sueno")
+      .map((t) => ({ v: t.v, diff: t.diff, tramo: t.tramo, efecto: t.efecto, nEpisodios: t.nEpisodios }));
+    const s = firmes.find((t) => t.v === "sueno");
+    const sueno = s ? { diff: s.diff, tramo: s.tramo, nEpisodios: s.nEpisodios } : null;
+    if (!hallazgos.length && !sueno) continue;
+    // Posibles precursores: lo único sin confirmar que se muestra, como las
+    // tendencias ante pérdidas y ganancias. Solo junto a un precursor
+    // confirmado del mismo tipo de día (sin esa condición, en historiales
+    // sin nada aparecerían seguido: son 37 pruebas por persona), con tamaño,
+    // p nominal bajo 0,05 y el mismo signo en las dos mitades.
+    const tendencias = c.resultados.filter((t) => t.estado === "exploratorio" && t.v !== "sueno" &&
+      Math.abs(t.efecto) >= PREC_VER_EFECTO && seNota(t) && sobresale(t, otro) &&
+      (t.mitades || []).every((m) => relFin(m) && Math.sign(m) === Math.sign(t.efecto)))
+      .sort((x, y) => Math.abs(y.efecto) - Math.abs(x.efecto))
+      .map((t) => ({ v: t.v, diff: t.diff, tramo: t.tramo, efecto: t.efecto }));
+    // Episodios que de verdad entraron en la cuenta: los que tenían datos en
+    // los días previos. Es el número que respalda lo que se muestra.
+    const usados = Math.min(...firmes.map((t) => t.nEpisodios));
+    visibles.push({ id: c.id, hallazgos, sueno, tendencias, nExtremos: c.nExtremos, nEpisodios: usados });
   }
+  const total = candidatos.reduce((a, c) => a + c.resultados.length, 0);
+  return visibles.length > 0 ? { objetivos: visibles, omitidos, pruebas: total } : null;
+}
 
-  return visibles.length > 0 ? { objetivos: visibles, omitidos } : null;
+// Mientras no hay precursores: cuántos episodios lleva el tipo de día que más
+// tiene. Sin una meta ni un plazo: cuántos hacen falta depende de qué tan
+// fuerte sea el aviso (uno fuerte puede verse con 12 episodios, uno débil no
+// verse ni con 50), así que no hay un número que valga para todos.
+function precAvance(scores, n, fechas = null) {
+  if (n < 30) return null;
+  const { lista } = precEpisodios(scores, n, fechas, PREC_HASTA);
+  if (!lista.length) return null;
+  const mas = lista.reduce((a, b) => (b.episodios.length > a.episodios.length ? b : a));
+  return { id: mas.id, episodios: mas.episodios.length };
 }
 
 // ── Predictibilidad: ¿qué tan "reloj" o "clima" es cada variable? ──────────
@@ -8276,11 +8778,43 @@ function relSinSemana(cal, dow) {
   const suma = Array(7).fill(0), cuenta = Array(7).fill(0);
   cal.forEach((v, i) => { if (relFin(v)) { suma[dow[i]] += v; cuenta[dow[i]]++; } });
   const m = suma.map((s, d) => (cuenta[d] ? s / cuenta[d] : 0));
-  return cal.map((v, i) => (relFin(v) ? v - m[dow[i]] : null));
+  const res = cal.map((v, i) => (relFin(v) ? v - m[dow[i]] : null));
+  // Si sin la semana no queda nada (la misma semana repetida), lo que queda
+  // es el redondeo de la computadora, y dos de esos restos se "correlacionan"
+  // entre sí porque se repiten con la misma semana: -0,44 entre dos rutinas
+  // fijas, confirmado. Comparado con el tamaño de la variable original.
+  let escala = 1;
+  for (const v of cal) if (relFin(v) && Math.abs(v) > escala) escala = Math.abs(v);
+  const sd = relDesvio(res);
+  if (!(sd > 1e-6 * escala)) return cal.map(() => null);
+  return res;
 }
 function relZ(a) {
-  const m = relMedia(a), s = relDesvio(a) || 1;
+  const m = relMedia(a), s = relDesvio(a);
+  // Una serie que (ya sin la semana) no se mueve no tiene relaciones que
+  // mostrar: dividir el redondeo de la computadora por un desvío igual de
+  // chico fabricaba valores enormes.
+  let escala = 1;
+  for (const v of a) if (relFin(v) && Math.abs(v) > escala) escala = Math.abs(v);
+  if (!(s > 1e-6 * escala)) return a.map(() => null);
   return a.map((v) => (relFin(v) ? (v - m) / s : null));
+}
+// La serie sin la semana y en desvíos, con el promedio de cada día de la
+// semana, el promedio y el desvío sacados solo de la mitad `otra`. Null si en
+// esa mitad falta algún día de la semana o la serie no se mueve.
+function relZDeOtraMitad(cal, dow, otra) {
+  const parte = relMitad(cal, otra);
+  const suma = Array(7).fill(0), cuenta = Array(7).fill(0);
+  parte.forEach((x, i) => { if (relFin(x)) { suma[dow[i]] += x; cuenta[dow[i]]++; } });
+  if (cuenta.some((k) => k < 2)) return null;
+  const m = suma.map((x, d) => x / cuenta[d]);
+  const res = cal.map((x, i) => (relFin(x) ? x - m[dow[i]] : null));
+  const resOtra = relMitad(res, otra);
+  const mu = relMedia(resOtra), sd = relDesvio(resOtra);
+  let escala = 1;
+  for (const x of cal) if (relFin(x) && Math.abs(x) > escala) escala = Math.abs(x);
+  if (!(sd > 1e-6 * escala)) return null;
+  return res.map((x) => (relFin(x) ? (x - mu) / sd : null));
 }
 // Copia con null fuera de la mitad h (0 = primera, 1 = segunda).
 function relMitad(a, h) {
@@ -8288,9 +8822,55 @@ function relMitad(a, h) {
   return a.map((v, i) => ((h === 0 ? i < mid : i >= mid) ? v : null));
 }
 
+// ── El ritmo propio de una variable ───────────────────────────────────────
+// Cuánto dicen los días anteriores sobre el siguiente (autorregresión por
+// mínimos cuadrados). Se usa para saber qué hacía esperar la variable por su
+// vaivén normal: una oscilación regular y la vuelta al promedio quedan
+// adentro de esta predicción. Se ajustan modelos de 7, 5, 3, 2 y 1 días de
+// memoria (los que tengan suficientes días con todos los anteriores
+// anotados), para poder usar siempre uno cuyos días previos se conocen.
+function relRitmo(x) {
+  const modelos = [];
+  for (const p of [7, 5, 3, 2, 1]) {
+    const filas = [], ys = [];
+    for (let t = p; t < x.length; t++) {
+      if (!relFin(x[t])) continue;
+      const f = [1];
+      for (let k = 1; k <= p; k++) { if (relFin(x[t - k])) f.push(x[t - k]); else break; }
+      if (f.length === p + 1) { filas.push(f); ys.push(x[t]); }
+    }
+    if (filas.length < Math.max(40, 10 * p)) continue;
+    const o = relOLS(filas, ys);
+    if (o && o.beta.every(relFin)) modelos.push({ p, beta: o.beta, n: filas.length });
+  }
+  return modelos.length ? { modelos } : null;
+}
+// Lo que el ritmo hace esperar para los H días que siguen al día "desde",
+// usando solo lo anotado hasta ese día, con el modelo de más memoria cuyos
+// días previos están todos anotados. Antes un día sin anotar se tomaba como
+// un día promedio, y eso cambiaba lo esperado justo donde había huecos.
+// null si no hay ninguno que sirva.
+function relRitmoSigue(ritmo, x, desde, H) {
+  const mod = ritmo.modelos.find((m) => {
+    for (let k = 0; k < m.p; k++) if (desde - k < 0 || !relFin(x[desde - k])) return false;
+    return true;
+  });
+  if (!mod) return null;
+  const hist = [];
+  for (let k = 0; k < mod.p; k++) hist.push(x[desde - k]);
+  const out = [];
+  for (let h = 0; h < H; h++) {
+    let y = mod.beta[0];
+    for (let q = 1; q <= mod.p; q++) y += mod.beta[q] * hist[q - 1];
+    out.push(y);
+    hist.unshift(y); hist.pop();
+  }
+  return out;
+}
+
 // ── La familia de pruebas ─────────────────────────────────────────────────
 
-function relFamilia() {
+function relFamilia(q = REL_Q) {
   const pruebas = [];
   return {
     // efecto: el número que se informa; mitades: el mismo número en cada mitad
@@ -8303,11 +8883,11 @@ function relFamilia() {
       const orden = pruebas.map((t, i) => ({ p: t.p, i })).sort((a, b) => a.p - b.p);
       const m = orden.length;
       let kMax = -1;
-      orden.forEach((o, k) => { if (o.p <= (REL_Q * (k + 1)) / m) kMax = k; });
+      orden.forEach((o, k) => { if (o.p <= (q * (k + 1)) / m) kMax = k; });
       const sobreviven = new Set(orden.slice(0, kMax + 1).map((o) => o.i));
       pruebas.forEach((t, i) => {
         t.sobrevive = sobreviven.has(i);
-        t.replica = relReplica(t.efecto, t.mitades);
+        t.replica = relReplica(t.efecto, t.mitades, t.p);
         t.estado = t.sobrevive && t.replica
           ? "confirmado"
           : t.p < REL_P_EXPLORA ? "exploratorio" : null;
@@ -8316,11 +8896,36 @@ function relFamilia() {
     },
   };
 }
-function relReplica(efecto, mitades) {
+// ¿Aparece igual en las dos mitades del historial? Dos cosas distintas:
+//  - dirección: el mismo signo en las dos mitades;
+//  - estabilidad: ninguna mitad por debajo de un cuarto del efecto total, y
+//    además cada mitad muestra al menos la mitad del efecto, o la
+//    diferencia entre las dos mitades entra en lo que puede dar el azar con
+//    esa cantidad de datos.
+// Sin el piso de un cuarto, con poca evidencia pasaba un efecto de 0,5 con
+// mitades de 0,00001 y 1: misma dirección, pero no estable. Lo segundo evita el corte a cuchillo: un
+// efecto de -0,66 con mitades de -1,00 y -0,32 quedaba afuera porque -0,32
+// es 0,008 menos que la mitad de 0,66, cuando esas dos mitades no se
+// distinguen entre sí. La imprecisión sale del propio valor p: si el efecto
+// total está a z desvíos de cero, su error es |efecto|/z, el de cada mitad es
+// raíz de 2 veces eso, y el de la diferencia entre mitades, el doble.
+function relZdeP(p) {
+  if (!relFin(p) || p >= 1) return 0;
+  if (p <= 0) return 40;
+  let lo = 0, hi = 40;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (relPZ(m) > p) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+const REL_MITAD_PISO = 0.25;
+function relReplica(efecto, mitades, p) {
   if (!relFin(efecto) || efecto === 0) return false;
-  return mitades.every((m) =>
-    relFin(m) && Math.sign(m) === Math.sign(efecto) &&
-    Math.abs(m) >= REL_MITAD_MIN * Math.abs(efecto));
+  if (!mitades.every((m) => relFin(m) && Math.sign(m) === Math.sign(efecto))) return false;
+  if (!mitades.every((m) => Math.abs(m) >= REL_MITAD_PISO * Math.abs(efecto))) return false;
+  if (mitades.every((m) => Math.abs(m) >= REL_MITAD_MIN * Math.abs(efecto))) return true;
+  const z = relZdeP(p);
+  if (!(z > 0)) return false;
+  const errorDif = (2 * Math.abs(efecto)) / z;
+  return Math.abs(mitades[0] - mitades[1]) <= 1.96 * errorDif;
 }
 
 // ── Intensidad de cada día ────────────────────────────────────────────────
@@ -8460,6 +9065,8 @@ function calcularRelaciones(scores, fechas, registros) {
     // Desacoples: días en que lo que pensaste y lo que sentiste fueron para
     // lados opuestos, los dos con fuerza. ¿Pasan más cuando te pasa algo?
     let desac = 0, total = 0, desacEv = 0, totEv = 0, desacNo = 0, totNo = 0;
+    // Lo mismo por mitad del historial: [con evento, total con evento, sin, total sin]
+    const porMitad = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (let t = 0; t < n; t++) {
       if (!relFin(z[1][t]) || !relFin(z[3][t])) continue;
       total++;
@@ -8468,8 +9075,9 @@ function calcularRelaciones(scores, fechas, registros) {
       if (d) desac++;
       const td = tipoDia(t);
       if (td !== null) {
-        if (td !== "sin") { totEv++; if (d) desacEv++; }
-        else { totNo++; if (d) desacNo++; }
+        const h = porMitad[t < mid ? 0 : 1];
+        if (td !== "sin") { totEv++; h[1]++; if (d) { desacEv++; h[0]++; } }
+        else { totNo++; h[3]++; if (d) { desacNo++; h[2]++; } }
       }
     }
     let pruebaDesac = null;
@@ -8479,7 +9087,12 @@ function calcularRelaciones(scores, fechas, registros) {
       const fd = relFactor(z[1], z[3], total);
       const se = Math.sqrt(pp * (1 - pp) * (fd / totEv + fd / totNo));
       const zz = se > 0 ? (p1 - p2) / se : 0;
-      pruebaDesac = fam.agregar(relPZ(zz), p1 - p2, [null, null],
+      // La diferencia en cada mitad, como en el resto de las pruebas. Antes
+      // se pasaba [null, null]: sin mitades que comparar nunca podía quedar
+      // confirmada, y entonces nunca se mostraba.
+      const mitades = porMitad.map(([dEv, tEv, dNo, tNo]) =>
+        (tEv >= 5 && tNo >= 5 ? dEv / tEv - dNo / tNo : null));
+      pruebaDesac = fam.agregar(relPZ(zz), p1 - p2, mitades,
         { tipo: "desacople", pEv: p1, pNo: p2 });
     }
     out.c2f2 = {
@@ -8563,43 +9176,108 @@ function calcularRelaciones(scores, fechas, registros) {
   // siguiente a una racha de días altos es por definición más bajo, y medirlo
   // inventaría una "contracción" en cualquier serie.
   // Todas las variables menos M2 (casi siempre en cero, no hace rachas), en
-  // sus dos polos: después de varios días de actividad, ¿viene descanso?
-  // Después de varios de atracción, ¿rechazo? La prueba es de un solo lado,
-  // la compensación: que después de la racha se quede alto no es un hallazgo,
-  // es la memoria de la serie, y contarlo como uno aflojaría la corrección
-  // por muchas pruebas para todo lo demás.
+  // sus dos polos: después de varios días hacia un polo, ¿viene un
+  // movimiento hacia el otro que sea más que el vaivén normal?
+  //
+  // Mirar solo "después de una racha baja" no alcanza: en una variable que
+  // oscila, después de un pico siempre viene una bajada, y una onda pura de
+  // 12 días daba "compensación" confirmada en los dos sentidos sin tener
+  // ningún mecanismo de acumulación. Por eso hay dos controles:
+  //  1. lo que se mide es cuánto se aparta cada día de lo que su propio ritmo
+  //     hacía esperar (relRitmo: los días anteriores predicen el siguiente;
+  //     eso se lleva la periodicidad y la vuelta al promedio);
+  //  2. las rachas largas (3 días o más) se comparan con las cortas (1 o 2)
+  //     del mismo polo: ¿quedarse más tiempo trae un movimiento mayor hacia
+  //     el otro lado?
+  // Y esa comparación tiene que dar lo mismo de las dos maneras: con lo que
+  // se aparta del ritmo y con los valores tal cual. Cada una sola falla en
+  // un caso distinto (medido sobre 560 días sin ninguna acumulación): con
+  // los valores tal cual, una onda con ruido da "compensación" en 57 de cada
+  // 100; con lo que se aparta del ritmo, alguien que alterna entre dos
+  // estados la da el doble de lo debido. Pedir las dos no le quita nada a
+  // una acumulación real: se encuentra igual de seguido.
+  // Se miran los días 2 a 4 después de la racha (el primero cae bajo el
+  // umbral por definición), con al menos dos anotados, y solo las rachas
+  // cuyo final se vio (el día siguiente está anotado). La prueba es de un
+  // solo lado, la compensación.
   out.acumulacion = [];
   for (const v of [0, 1, 2, 3, 4]) {
     for (const signo of [1, -1]) {
-      const zf = z[v].map((x) => (relFin(x) ? signo * x : x));
-      const rachas = [];
-      let ini = null;
-      for (let t = 0; t <= n; t++) {
-        const alto = t < n && relFin(zf[t]) && zf[t] > 0.5;
-        if (alto && ini === null) ini = t;
-        if (!alto && ini !== null) { rachas.push([ini, t - 1]); ini = null; }
+      // Fuera de muestra: las rachas de cada mitad se miden con todo sacado
+      // de la otra mitad: el ajuste por la semana, la escala y el ritmo. Así
+      // lo esperado no sale de los mismos días que se están mirando. Si la
+      // otra mitad no alcanza para ajustar un ritmo, esas rachas no se usan,
+      // y tampoco una racha de la primera mitad cuya respuesta cae en la
+      // segunda: esos días se usaron para ajustar lo que la mide.
+      const largas = [], cortas = [];
+      for (const h of [0, 1]) {
+        const zh = relZDeOtraMitad(cal[v], dow, 1 - h);
+        if (!zh) continue;
+        const zf = zh.map((x) => (relFin(x) ? signo * x : x));
+        const rOtro = relRitmo(relMitad(zf, 1 - h));
+        if (!rOtro) continue;
+        let ini = null;
+        let respuestaHasta = -1; // último día de la respuesta de la racha anterior
+        for (let t = 0; t <= n; t++) {
+          const alto = t < n && relFin(zf[t]) && zf[t] > 0.5;
+          if (alto && ini === null) ini = t;
+          if (!alto && ini !== null) {
+            const a = ini, b = t - 1;
+            ini = null;
+            if (b + 1 >= n || !relFin(zf[b + 1])) continue; // no se vio el final
+            // Dos rachas cercanas no comparten días de respuesta: cada día
+            // cuenta para una sola, la primera. Si no, una misma bajada se
+            // contaba dos veces y la comparación tomaba como independientes
+            // cosas que no lo son. La racha reclama sus días aunque después
+            // no se cuente (por ejemplo, porque no se vio su comienzo): lo
+            // que viene después de ella está marcado por ella.
+            if (b + 2 <= respuestaHasta) continue;
+            respuestaHasta = b + 4;
+            // Tampoco sirve si no se vio el comienzo: con el día anterior sin
+            // anotar, una racha de 3 días podía contarse como corta y caer
+            // justo en el grupo de comparación.
+            if (a === 0 || !relFin(zf[a - 1])) continue;
+            if ((b < mid ? 0 : 1) !== h) continue; // se mide con la otra pasada
+            if (b < mid && b + 4 >= mid) continue; // la respuesta cruza a la otra mitad
+            const esperado = relRitmoSigue(rOtro, zf, b + 1, 3);
+            if (!esperado) continue;
+            const apartes = [], crudos = [];
+            for (let k = 1; k <= 3; k++) {
+              const d = b + 1 + k;
+              if (d < n && relFin(zf[d])) { apartes.push(zf[d] - esperado[k - 1]); crudos.push(zf[d]); }
+            }
+            if (apartes.length < 2) continue;
+            (b - a + 1 >= 3 ? largas : cortas).push({ dia: b, m: relMedia(apartes), crudo: relMedia(crudos) });
+          }
+        }
       }
-      const despues = [], dMit = [[], []];
-      for (const [a, b] of rachas) {
-        if (b - a + 1 < 3) continue;
-        const vals = [b + 2, b + 3, b + 4].filter((t) => t < n && relFin(zf[t])).map((t) => zf[t]);
-        if (!vals.length) continue;
-        const m = relMedia(vals);
-        despues.push(m);
-        dMit[b < mid ? 0 : 1].push(m);
-      }
-      // Con menos de 8 rachas la prueba no tiene con qué ver nada.
-      if (despues.length < 8) {
-        out.acumulacion.push({ tipo: "racha", v, signo, k: 3, nRachas: despues.length, insuficiente: true });
+      // Con menos de 8 rachas largas o de 8 cortas no hay con qué comparar.
+      if (largas.length < 8 || cortas.length < 8) {
+        out.acumulacion.push({ tipo: "racha", v, signo, k: 3, nRachas: largas.length, nCortas: cortas.length, insuficiente: true });
         continue;
       }
-      const m = relMedia(despues), sd = relDesvio(despues) || 1;
-      const tt = m / (sd / Math.sqrt(despues.length));
-      const p2 = relPT(tt, despues.length - 1);
-      const p1 = tt < 0 ? p2 / 2 : 1 - p2 / 2;
-      out.acumulacion.push(fam.agregar(p1, m,
-        dMit.map((d) => (d.length >= 3 ? relMedia(d) : null)),
-        { tipo: "racha", v, signo, k: 3, nRachas: despues.length }));
+      const compara = (L, C) => {
+        const mL = relMedia(L), mC = relMedia(C);
+        const vL = relDesvio(L) ** 2 * (L.length / (L.length - 1)), vC = relDesvio(C) ** 2 * (C.length / (C.length - 1));
+        const se2 = vL / L.length + vC / C.length;
+        const gl = se2 * se2 / ((vL / L.length) ** 2 / (L.length - 1) + (vC / C.length) ** 2 / (C.length - 1));
+        return { d: mL - mC, t: se2 > 0 ? (mL - mC) / Math.sqrt(se2) : 0, gl, mL, mC };
+      };
+      // De un solo lado (compensación), y de las dos maneras: vale la menos
+      // favorable.
+      const unLado = (c) => { const p2 = relPT(c.t, c.gl); return c.t < 0 ? p2 / 2 : 1 - p2 / 2; };
+      const porRitmo = compara(largas.map((r) => r.m), cortas.map((r) => r.m));
+      const tal = compara(largas.map((r) => r.crudo), cortas.map((r) => r.crudo));
+      const mitades = [0, 1].map((h) => {
+        const L = largas.filter((r) => (h === 0 ? r.dia < mid : r.dia >= mid));
+        const C = cortas.filter((r) => (h === 0 ? r.dia < mid : r.dia >= mid));
+        if (L.length < 3 || C.length < 3) return null;
+        return Math.max(relMedia(L.map((r) => r.m)) - relMedia(C.map((r) => r.m)),
+          relMedia(L.map((r) => r.crudo)) - relMedia(C.map((r) => r.crudo)));
+      });
+      out.acumulacion.push(fam.agregar(Math.max(unLado(porRitmo), unLado(tal)), Math.max(porRitmo.d, tal.d), mitades,
+        { tipo: "racha", v, signo, k: 3, nRachas: largas.length, nCortas: cortas.length,
+          trasLargas: porRitmo.mL, trasCortas: porRitmo.mC }));
     }
   }
 
@@ -8734,9 +9412,25 @@ function calcularRelaciones(scores, fechas, registros) {
       if (g) grupos[g].push(t);
     }
     const media = (v, ts) => relMedia(ts.map((t) => z[v][t]));
-    const nTot = z[1].filter(relFin).length;
-    const factorTri = {};
-    for (const v of [1, 2, 3, 4]) factorTri[v] = relFactor(z[v], z[v], nTot);
+    // Cuánta evidencia hay de verdad. Comparar los días con acontecimiento
+    // contra los tranquilos es correlacionar la variable con un "pasó / no
+    // pasó", y lo que achica la evidencia es que las DOS cosas tengan
+    // memoria: la variable y los acontecimientos. Antes se usaba solo la
+    // memoria de la variable, como si las pérdidas vinieran tan en racha
+    // como los sentimientos; con acontecimientos sueltos eso descontaba de
+    // más, y en historiales sin nada la prueba daba p < 0,05 en 0 a 1 de
+    // cada 100 en vez de 5.
+    const factorGrupo = {};
+    const factorDe = (v, g) => {
+      const clave = `${v}|${g}`;
+      if (factorGrupo[clave] !== undefined) return factorGrupo[clave];
+      const marca = Array(n).fill(null);
+      let usados = 0;
+      for (const t of grupos[g]) if (relFin(z[v][t])) { marca[t] = 1; usados++; }
+      for (const t of grupos.sin) if (relFin(z[v][t])) { marca[t] = 0; usados++; }
+      const zUsada = z[v].map((x, t) => (marca[t] === null ? null : x));
+      return (factorGrupo[clave] = relFactor(marca, zUsada, usados));
+    };
     const base = { c2: media(1, grupos.sin), f2: media(3, grupos.sin) };
     const welch = (v, g, mask) => {
       const A = grupos[g].filter((t) => (!mask || mask(t)) && relFin(z[v][t])).map((t) => z[v][t]);
@@ -8744,7 +9438,7 @@ function calcularRelaciones(scores, fechas, registros) {
       if (A.length < 5 || B.length < 5) return null;
       const ma = relMedia(A), mb = relMedia(B);
       const va = relDesvio(A) ** 2, vb = relDesvio(B) ** 2;
-      const f = factorTri[v];
+      const f = factorDe(v, g);
       const na = Math.max(3, A.length / f), nb = Math.max(3, B.length / f);
       const se = Math.sqrt(va / na + vb / nb) || Infinity;
       const gl = (va / na + vb / nb) ** 2 /
@@ -8772,7 +9466,18 @@ function calcularRelaciones(scores, fechas, registros) {
       const d = dif();
       if (d.length >= 8) {
         const m = relMedia(d), s = relDesvio(d) || 1;
-        const ne = Math.max(3, d.length / Math.max(factorTri[1], factorTri[3]));
+        // Días con acontecimiento que caen cerca uno de otro se parecen: se
+        // suma ese parecido par por par, con la memoria de lo que se mide.
+        const serieDif = z[1].map((x, t) => (relFin(x) && relFin(z[3][t])
+          ? Math.abs(z[3][t] - base.f2) - Math.abs(x - base.c2) : null));
+        const acDif = relAcf(serieDif);
+        const dias = grupos[g].filter((t) => relFin(serieDif[t]));
+        let suma = 0;
+        for (const t1 of dias) for (const t2 of dias) {
+          const k = Math.abs(t1 - t2);
+          suma += k === 0 ? 1 : k <= acDif.length ? Math.max(0, acDif[k - 1]) : 0;
+        }
+        const ne = Math.max(3, Math.min(d.length, (d.length * d.length) / suma));
         const mit = [dif((t) => t < mid), dif((t) => t >= mid)].map((a) => (a.length >= 4 ? relMedia(a) : null));
         tri.efectos.push(fam.agregar(relPT(m / (s / Math.sqrt(ne)), ne - 1), m, mit,
           { tipo: "quienMas", grupo: g, n: d.length }));
@@ -8849,13 +9554,14 @@ function correrAnalisisPro() {
 
   // Precursores y predictibilidad
   const precursores = calcularPrecursores(scores, n, registros, fechas);
+  const precursoresAvance = precursores ? null : precAvance(scores, n, fechas);
   const predictibilidad = calcularPredictibilidad(scores, fechas, n);
 
   // Secuencias ocultas (HMM)
   const hmm = calcularHMM(scores, n, fechas);
 
   // Vocabulario de ítems crudos (sin curvas)
-  const vocabulario = calcularVocabulario(registros);
+  const vocabulario = calcularVocabulario(registros, fechas);
 
   // Tensión entre fuerza y deseo, y entre hecho y juicio
   const tensiones = calcularTensiones(scores, n);
@@ -8891,6 +9597,7 @@ function correrAnalisisPro() {
     coherencia,
     clustering,
     precursores,
+    precursoresAvance,
     predictibilidad,
     hmm,
     vocabulario,
@@ -9004,11 +9711,24 @@ function renderRelaciones(r, P, NV) {
 
     // ── Lo que pensás y lo que sentís ──
     // Va primero porque es la pregunta central del método; el criterio para
-    // mostrarla es el de cualquier otro par.
+    // mostrarla es el de cualquier otro par. Si C2 y F2 entran en un grupo
+    // con otra variable, lo que va primero es ese grupo: decir la relación
+    // sola y después otra vez dentro del grupo sería repetirla.
+    const pares = (R.matriz || []).filter((t) => firme(t) && Math.abs(t.efecto) >= REL_VER_R);
+    const { grupos, sueltos } = relGrupos(pares);
+    const lineaGrupo = (g) => {
+      const rs = g.ts.map((t) => Math.abs(t.efecto));
+      return linea(T2.grupo(g.vs.map((v, k) => pol[v][g.s[k] > 0 ? 0 : 1])),
+        `${g.vs.map((v) => REL_NOM[v]).join("–")} · r = ${Math.min(...rs).toFixed(2)}–${Math.max(...rs).toFixed(2)}`);
+    };
+    const grupoC2F2 = grupos.find((g) => g.vs.includes(1) && g.vs.includes(3));
     let b1 = "";
     const md = (R.matriz || []).find((t) => t.i === 1 && t.j === 3);
     const ev = conds.find((x) => x.nombre === "C2F2|evento");
-    if (firme(md) && Math.abs(md.efecto) >= REL_VER_R) {
+    if (grupoC2F2) {
+      b1 += lineaGrupo(grupoC2F2);
+      if (condVale(ev)) b1 += linea(T2.condicional("C2F2|evento", ev.ra, ev.rb), dosR(ev));
+    } else if (firme(md) && Math.abs(md.efecto) >= REL_VER_R) {
       let txt = (md.efecto > 0 ? T2.c2f2MismoDia : T2.c2f2MismoDiaNeg)(T2.fuerza(md.efecto)) + ` ${T2.c2f2Estable}`;
       if (condVale(ev)) txt += ` ${T2.c2f2Evento(ev.ra, ev.rb)}`;
       b1 += linea(txt, rTxt(md.efecto));
@@ -9020,14 +9740,8 @@ function renderRelaciones(r, P, NV) {
     if (b1) cuerpo += titulo(T2.c2f2Titulo) + b1;
 
     // ── Relaciones del mismo día ──
-    const pares = (R.matriz || []).filter((t) => firme(t) && Math.abs(t.efecto) >= REL_VER_R);
-    const { grupos, sueltos } = relGrupos(pares);
     let b2 = "";
-    for (const g of grupos) {
-      const rs = g.ts.map((t) => Math.abs(t.efecto));
-      b2 += linea(T2.grupo(g.vs.map((v, k) => pol[v][g.s[k] > 0 ? 0 : 1])),
-        `${g.vs.map((v) => REL_NOM[v]).join("–")} · r = ${Math.min(...rs).toFixed(2)}–${Math.max(...rs).toFixed(2)}`);
-    }
+    for (const g of grupos) if (g !== grupoC2F2) b2 += lineaGrupo(g);
     for (const t of sueltos.sort((x, y) => Math.abs(y.efecto) - Math.abs(x.efecto))) {
       if (t.i === 1 && t.j === 3) continue; // tiene su línea arriba
       let txt = T2.linea(pol[t.i][0], pol[t.j][t.efecto > 0 ? 0 : 1]);
@@ -9036,20 +9750,37 @@ function renderRelaciones(r, P, NV) {
     }
     if (b2) cuerpo += titulo(b1 ? T2.otrasTitulo : T2.mismoDiaTitulo) + b2;
 
-    // ── Ante una pérdida o una ganancia ──
+    // ── Los días con una pérdida o una ganancia ──
     // Una sola frase para las cuatro variables y los dos signos: una pérdida
-    // puede venir con pensamientos más positivos, y eso también se dice.
+    // puede venir con pensamientos más positivos, y eso también se dice. Son
+    // asociaciones del mismo día: no se sabe qué vino primero.
     let b3 = "";
     const tri = (R.triangulo && R.triangulo.efectos) || [];
     const nDe = (g) => (R.triangulo && R.triangulo.n ? R.triangulo.n[g] : 0);
     const nomEv = (g) => (g === "perdida" ? T2.perdida : T2.ganancia);
-    const reacs = tri.filter((x) => x.tipo === "triangulo" && firme(x) && Math.abs(x.efecto) >= REL_VER_D)
-      .sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
-    for (const t of reacs) {
-      const vi = REL_NOM.indexOf(t.v);
-      if (vi < 0) continue;
-      b3 += linea(T2.reaccion(nomEv(t.grupo), pol[vi][t.efecto > 0 ? 0 : 1]),
-        `${t.v} · ${T2.diasCon(nDe(t.grupo), nomEv(t.grupo))}`);
+    for (const g of ["perdida", "ganancia"]) {
+      const delGrupo = tri.filter((x) => x.tipo === "triangulo" && x.grupo === g && REL_NOM.indexOf(x.v) >= 0 &&
+        relFin(x.efecto) && Math.abs(x.efecto) >= REL_VER_D);
+      const firmes = delGrupo.filter(firme).sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
+      for (const t of firmes) {
+        b3 += linea(T2.reaccion(nomEv(g), pol[REL_NOM.indexOf(t.v)][t.efecto > 0 ? 0 : 1]),
+          `${t.v} · ${T2.diasCon(nDe(g), nomEv(g))}`);
+      }
+      // Tendencias: la única cosa sin confirmar que se muestra, y con
+      // condiciones. Solo cuando ya hay una reacción confirmada ante ese
+      // mismo tipo de acontecimiento (sin eso, de 2.000 historiales sin
+      // ninguna relación, 15 de cada 100 mostraban una "tendencia" inventada
+      // por el azar; con la condición, 1 en 2.000), y
+      // solo las que tienen tamaño, p nominal bajo 0,05 y el mismo signo en
+      // las dos mitades. Van todas en una línea.
+      if (!firmes.length) continue;
+      const tend = delGrupo.filter((t) => t.estado === "exploratorio" &&
+        (t.mitades || []).every((m) => relFin(m) && Math.sign(m) === Math.sign(t.efecto)))
+        .sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
+      if (tend.length) {
+        b3 += linea(T2.tendencia(tend.map((t) => pol[REL_NOM.indexOf(t.v)][t.efecto > 0 ? 0 : 1])),
+          tend.map((t) => t.v).join(" · "));
+      }
     }
     for (const q of tri.filter((x) => x.tipo === "quienMas" && firme(x) && Math.abs(x.efecto) >= REL_VER_D)) {
       b3 += linea((q.efecto > 0 ? T2.quienMasSiente : T2.quienMasPiensa)(nomEv(q.grupo)));
@@ -9104,9 +9835,12 @@ function renderRelaciones(r, P, NV) {
       if (vy === undefined) continue;
       b4 += linea(T2.noLineal(t.x, pol[vy][t.magnitud > 0 ? 0 : 1]));
     }
-    for (const t of (R.acumulacion || []).filter((x) => firme(x) && relFin(x.v) && x.efecto <= -REL_VER_RACHA)) {
+    // Rachas: más movimiento hacia el otro polo después de las largas que
+    // después de las cortas, y por debajo de lo que el ritmo hacía esperar.
+    for (const t of (R.acumulacion || []).filter((x) => firme(x) && relFin(x.v) && x.efecto <= -REL_VER_RACHA &&
+      (!relFin(x.trasLargas) || x.trasLargas < 0))) {
       const [pA, pB] = t.signo > 0 ? [pol[t.v][0], pol[t.v][1]] : [pol[t.v][1], pol[t.v][0]];
-      b4 += linea(T2.rachaSi(pA, pB), `${REL_NOM[t.v]} · ${t.nRachas} ${T2.rachas}`);
+      b4 += linea(T2.rachaSi(pA, pB), `${REL_NOM[t.v]} · ${T2.rachas(t.nRachas, t.nCortas)}`);
     }
     if (b4) cuerpo += titulo(T2.segundoTitulo) + b4;
   }
@@ -9412,31 +10146,34 @@ function mostrarResultadosPro(r) {
     html += "</div>";
   }
 
-  // ── Precursores (estructurado: id + patronKey + hallazgos con v) ──
-  if (r.precursores && r.precursores.objetivos) {
+  // ── Precursores: solo lo que pasó la prueba (ver calcularPrecursores) ──
+  if (r.precursores && r.precursores.objetivos && r.precursores.objetivos.length) {
     html += `<div class="pro-section"><div class="pro-title">${P.secPrecursores}</div>`;
-    html += intro(P.introPrecursores);
+    html += intro(P.introPrecursores(PREC_HASTA));
     for (const o of r.precursores.objetivos) {
       const titulo = o.id ? P.precObjetivos[o.id] : o.titulo;
-      // titular: la frase sobre la actividad previa, cuando distingue a estos
-      // días de sus opuestos. undefined es un resultado guardado por una
-      // versión anterior, que la traía siempre.
-      const clave = o.titular === undefined ? o.patronKey : o.titular;
-      const patron = o.id && clave ? P.precPatrones[o.id][clave] : (o.id ? "" : o.patron);
-      html += `<div class="pro-item" style="margin-top:0.5rem"><strong>${titulo}</strong> <span class="pro-lag-tag">${P.precDias(o.nExtremos)}</span>`;
-      if (patron) html += `<br><em>${patron}</em>`;
-      for (const h of o.hallazgos) {
-        const nombreVar = h.v !== undefined ? NV[h.v] : h.variable;
-        const desvio = h.v !== undefined ? haciaPoloTxt(h.v, h.diff) : `${h.diff > 0 ? "+" : ""}${h.diff.toFixed(0)}`;
-        html += `<br><span class="pro-lag-tag">${P.precHallazgo(nombreVar, desvio)}</span>`;
+      html += `<div class="pro-item" style="margin-top:0.5rem"><strong>${titulo}</strong> <span class="pro-lag-tag">${P.precDias(o.nExtremos, o.nEpisodios)}</span>`;
+      for (const h of o.hallazgos || []) {
+        const tramo = P.precTramo(h.tramo || PREC_TRAMOS[0]);
+        html += `<br><span class="pro-lag-tag">${P.precHallazgo(NV[h.v], haciaPoloTxt(h.v, h.diff), tramo)}</span>`;
       }
-      if (o.sueno) {
-        const s = o.sueno;
-        const diffTxt = `${s.diff > 0 ? "+" : ""}${s.diff.toFixed(1)}`;
-        html += `<br><span class="pro-lag-tag">${P.precSueno(s.antes.toFixed(1), s.norma.toFixed(1), diffTxt)}</span>`;
+      if (o.sueno && relFin(o.sueno.diff)) {
+        const tramo = P.precTramo(o.sueno.tramo || PREC_TRAMOS[0]);
+        html += `<br><span class="pro-lag-tag">${P.precSueno(Math.abs(o.sueno.diff).toFixed(1), o.sueno.diff < 0, tramo)}</span>`;
+      }
+      // Posibles precursores: en una sola línea, y solo junto a uno confirmado.
+      if (o.tendencias && o.tendencias.length) {
+        const partes = o.tendencias.map((t) => P.precHallazgo(NV[t.v], haciaPoloTxt(t.v, t.diff), P.precTramo(t.tramo)));
+        html += `<br><span class="pro-lag-tag" style="opacity:0.75">${P.precTendencia(partes)}</span>`;
       }
       html += `</div>`;
     }
+    html += "</div>";
+  } else if (r.precursoresAvance) {
+    // Sin precursores todavía: cuánto lleva juntado y cuánto falta.
+    const a = r.precursoresAvance;
+    html += `<div class="pro-section"><div class="pro-title">${P.secPrecursores}</div>`;
+    html += `<div class="pro-item"><span class="pro-lag-tag">${P.precAvance(a.episodios, P.precObjetivos[a.id])}</span></div>`;
     html += "</div>";
   }
 
@@ -9558,23 +10295,31 @@ function mostrarResultadosPro(r) {
       const barra = "▪".repeat(llenos);
       html += `<div class="pro-item"><span class="pro-lag-tag">${sentLoc(s.nombre)}</span> <span style="font-family:monospace;color:var(--c1)">${barra}</span> <span class="pro-lag-tag">${s.dias}d (${s.pctTxt ?? s.pct}%) · ${P.vocIntensidad} ${s.intMedia.toFixed(1)}</span></div>`;
     }
-    html += intro(P.vocDiversidad(vb.diversidad.toFixed(1)));
-    html += intro(P.vocNotaPct);
+    if (vb.inventario.length > 0) {
+      html += intro(P.vocDiversidad(vb.diversidad.toFixed(1)));
+      html += intro(P.vocNotaPct);
+    }
 
     if (vb.cruces.length > 0) {
       html += `<div class="pro-item" style="margin-top:0.5rem"><span class="pro-lag-tag">${P.vocJuntos}</span></div>`;
       if (vb.crucesPruebas) html += intro(P.vocNotaFiltro(vb.crucesPruebas, vb.crucesDescartados || 0));
+      const etiq = (key, tipo) => (tipo === "cog" ? P.vocCogLabels[key] : tipo === "mat" ? P.vocMatLabels[key] : tipo === "fue" ? P.vocFueLabels[key] : sentLoc(key)) || key;
+      const sujeto = (key, tipo, clase) => (clase === "int" ? P.vocSujetoInt(etiq(key, tipo)) : P.vocSujetos[key]);
+      // Un párrafo por respuesta: todo lo que va con ella, junto, en el orden
+      // de la relación más fuerte.
+      const grupos = new Map();
       for (const c of vb.cruces) {
-        let campoTxt = c.campo; // compat caché viejo
-        if (c.campoKey) {
-          if (c.tipoCampo === "cog") campoTxt = P.vocCogLabels[c.campoKey] || c.campoKey;
-          else if (c.tipoCampo === "mat") campoTxt = P.vocMatLabels[c.campoKey] || c.campoKey;
-          else campoTxt = sentLoc(c.campoKey); // otro sentimiento
-        }
-        // esperado = juntos / lift: los dias que coincidirian sin relacion alguna
-        // Compat con cache viejo: si faltan las tasas, se derivan del lift.
-        const dA = c.diasNom || Math.max(1, Math.round(c.juntos / Math.max(0.01, c.tasaCon || 0.5)));
-        html += `<div class="pro-item">${P.vocCruce(sentLoc(c.sentimiento), campoTxt, c.juntos, dA)}</div>`;
+        const k = `${c.tipoA}:${c.a}`;
+        if (!grupos.has(k)) grupos.set(k, { c, pares: [], invs: [], cants: [], subens: [] });
+        const g = grupos.get(k);
+        if (c.tipo === "par") g.pares.push({ b: etiq(c.b, c.tipoB), juntos: c.juntos });
+        else if (c.tipo === "parInv") g.invs.push({ b: etiq(c.b, c.tipoB), juntos: c.juntos });
+        else if (c.tipo === "cant") g.cants.push({ suj: sujeto(c.q, c.tipoQ, c.claseQ), con: c.con, sin: c.sin, sube: c.sube, unidad: c.tipoQ === "pct" ? "%" : "" });
+        else if (c.tipo === "suben") g.subens.push({ sujA: sujeto(c.a, c.tipoA, c.claseA), suj: sujeto(c.b, c.tipoB, c.claseB), igual: c.igual });
+      }
+      for (const g of grupos.values()) {
+        const txt = P.vocGrupo(etiq(g.c.a, g.c.tipoA), g.c.diasA, g.pares, g.invs, g.cants, g.subens);
+        if (txt) html += `<div class="pro-item">${txt}</div>`;
       }
     }
 
@@ -10052,13 +10797,14 @@ function generarInforme(registrosTodos, modo, opts) {
   const prec = calcularPrecursores(scores, n, regs, fechas);
   const precItems = [];
   for (const o of (prec && prec.objetivos) || []) {
-    const partes = o.hallazgos.map((x) => `${esc(NV[x.v])}: ${esc(haciaPoloTxt(x.v, x.diff, lang))}`);
-    if (o.sueno) partes.push(`${esc(I.sueno)} ${o.sueno.diff > 0 ? "+" : ""}${o.sueno.diff.toFixed(1)}h`);
-    if (partes.length) precItems.push(`<li><strong>${esc(P.precObjetivos[o.id])}</strong>: ${partes.join(" · ")}</li>`);
+    const tramo = (t) => esc(P.precTramo(t || PREC_TRAMOS[0]));
+    const partes = o.hallazgos.map((x) => `${esc(NV[x.v])}: ${esc(haciaPoloTxt(x.v, x.diff, lang))} (${tramo(x.tramo)})`);
+    if (o.sueno) partes.push(`${esc(I.sueno)} ${o.sueno.diff > 0 ? "+" : ""}${o.sueno.diff.toFixed(1)}h (${tramo(o.sueno.tramo)})`);
+    if (partes.length) precItems.push(`<li><strong>${esc(P.precObjetivos[o.id])}</strong> (${esc(I.episodios(o.nEpisodios))}): ${partes.join(" · ")}</li>`);
   }
   if (precItems.length) {
     sec(I.secPrecursores);
-    p(`<span class="dim">${esc(I.precursoresIntro)}</span>`);
+    p(`<span class="dim">${esc(I.precursoresIntro(PREC_HASTA))}</span>`);
     h += `<ul>${precItems.join("")}</ul>`;
   }
 
@@ -10109,13 +10855,13 @@ function generarInforme(registrosTodos, modo, opts) {
         }
 
         if (dia.precursorasPorObjetivo) {
-          h += `<p><strong>${esc(I.palabrasPrecursoras)}</strong></p><ul>`;
+          h += `<p><strong>${esc(I.palabrasPrecursoras(PREC_HASTA))}</strong></p><ul>`;
           for (const po of dia.precursorasPorObjetivo) {
             h += `<li>${esc(I.antesDe)} ${esc(P.precObjetivos[po.id] || po.id)}: ${esc(po.palabras.join(", "))}</li>`;
           }
           h += `</ul>`;
         } else if (dia.precursoras) {
-          p(`<strong>${esc(I.palabrasPrecursoras)}</strong>: ${esc(dia.precursoras.palabras.join(", "))}`);
+          p(`<strong>${esc(I.palabrasPrecursoras(PREC_HASTA))}</strong>: ${esc(dia.precursoras.palabras.join(", "))}`);
         }
 
         if (dia.vocabTension) {
@@ -10188,7 +10934,8 @@ const TINFORME = {
     secTension: "tensión entre fuerza y deseo",
     secConflicto: "conflicto aproximación-evitación",
     conflictoTxt: (d, pct, deber, cont) => `${d} días (${pct}%) con dirección de la conducta opuesta a la valencia del deseo: ${deber} de aproximación con aversión, ${cont} de retirada con atracción.`,
-    secPrecursores: "precursores", precursoresIntro: "Desvío de cada variable en los 2 días previos a los días más marcados de cada tipo, respecto de la norma propia. Asociaciones, no causas.",
+    episodios: (n) => `${n} episodios`,
+    secPrecursores: "precursores", precursoresIntro: (dias) => `Lo que se repite entre el día anterior y ${dias} días antes de los días más marcados de cada tipo, comparado con los días normales del mismo día de la semana de la persona. Solo lo que supera la corrección por muchas pruebas y aparece en las dos mitades del historial. Asociaciones, no causas.`,
     sueno: "sueño",
     secDiario: "diario (transcripción)",
     secDiarioAnalisis: "análisis del diario",
@@ -10204,7 +10951,7 @@ const TINFORME = {
     corrHacia: (polo) => `hacia ${polo}`,
     concordanciaComoLeer: "Se compara el tono del texto de cada nota con el valor registrado ese mismo día. El polo que se nombra es hacia dónde se inclina el día cuando el texto es de tono más positivo.",
     concordanciaNota: "Indica sobre qué presta atención la persona al escribir, no la exactitud del registro.",
-    palabrasPrecursoras: "Palabras frecuentes en las notas de los 2 días previos",
+    palabrasPrecursoras: (dias) => `Palabras frecuentes en las notas de los ${dias} días previos`,
     antesDe: "antes de",
     vocabTension: "Vocabulario por tipo de día (dirección de la conducta vs. valencia del deseo)",
     indicePalabras: "Perfil de los días en que aparece cada palabra",
@@ -10227,7 +10974,8 @@ const TINFORME = {
     secTension: "tension between force and desire",
     secConflicto: "approach-avoidance conflict",
     conflictoTxt: (d, pct, deber, cont) => `${d} days (${pct}%) with behavioral direction opposite to desire valence: ${deber} approach-with-aversion, ${cont} withdrawal-with-attraction.`,
-    secPrecursores: "precursors", precursoresIntro: "Deviation of each variable in the 2 days before the most marked days of each kind, relative to the user's own norm. Associations, not causes.",
+    episodios: (n) => `${n} episodes`,
+    secPrecursores: "precursors", precursoresIntro: (dias) => `What repeats between the day before and ${dias} days before the most marked days of each kind, compared with the person's normal days on the same weekday. Only what survives the correction for many tests and appears in both halves of the history. Associations, not causes.`,
     sueno: "sleep",
     secDiario: "journal (transcript)",
     secDiarioAnalisis: "journal analysis",
@@ -10243,7 +10991,7 @@ const TINFORME = {
     corrHacia: (polo) => `toward ${polo}`,
     concordanciaComoLeer: "Each note's text tone is compared with the value logged that same day. The pole named is where the day leans when the text is more positive in tone.",
     concordanciaNota: "Indicates what the person attends to when writing, not the accuracy of the log.",
-    palabrasPrecursoras: "Words frequent in notes from the 2 prior days",
+    palabrasPrecursoras: (dias) => `Words frequent in notes from the ${dias} prior days`,
     antesDe: "before",
     vocabTension: "Vocabulary by day type (behavioral direction vs. desire valence)",
     indicePalabras: "Profile of the days each word appears on",
