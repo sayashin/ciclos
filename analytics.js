@@ -4543,7 +4543,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "142"; // v142: "relaciones entre variables" en un párrafo por variable o acontecimiento
+const PRO_CACHE_VERSION = "143"; // v143: auditoría 24 — "qué va junto": los dos promedios con la misma semana, días sin dato fuera de la cuenta, cantidades entre sí, y lo que solo se ve por intensidad o por día de la semana se dice así
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5598,24 +5598,37 @@ const TPRO = {
     },
     vocSujetoInt: (nombre) => [`la intensidad de ${nombre}`, false, true],
     // Todo lo que va con una misma respuesta, en un solo párrafo.
-    vocGrupo: (a, diasA, pares, invs, cants, subens) => {
+    // g: { pares, invs, sems, cants, subens }. Cada par trae sus días (los que
+    // tienen dato de las dos respuestas): si no son los del primero, se dicen.
+    vocGrupo: (a, g) => {
       const y = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
+      const pares = g.pares || [], invs = g.invs || [], sems = g.sems || [], cants = g.cants || [], subens = g.subens || [];
       const frases = [];
       const dias = [];
-      if (pares.length) dias.push(y(pares.map((x, i) => (i === 0 ? `<strong>${x.juntos}</strong> tuvieron también ${x.b}` : `<strong>${x.juntos}</strong> ${x.b}`))));
-      if (invs.length) dias.push(y(invs.map((x) => (x.juntos === 0 ? `ninguno tuvo ${x.b}` : `solo <strong>${x.juntos}</strong> ${x.juntos === 1 ? "tuvo" : "tuvieron"} ${x.b}`))));
-      if (dias.length) frases.push(`De tus ${diasA} días con <strong>${a}</strong>, ${dias.join("; ")}.`);
+      const cab = (pares[0] || invs[0] || {}).dias;
+      const de = (x) => (x.dias !== cab ? ` (de ${x.dias})` : "");
+      if (pares.length) dias.push(y(pares.map((x, i) => `<strong>${x.juntos}</strong>${de(x)} ${i === 0 ? "tuvieron también " : ""}${x.b}`)));
+      if (invs.length) dias.push(y(invs.map((x) => (x.juntos === 0 ? `ninguno${de(x)} tuvo ${x.b}` : `solo <strong>${x.juntos}</strong>${de(x)} ${x.juntos === 1 ? "tuvo" : "tuvieron"} ${x.b}`))));
+      if (dias.length) frases.push(`De tus ${cab} días con <strong>${a}</strong>, ${dias.join("; ")}.`);
+      const esos = () => (frases.length ? "esos días" : `los días con <strong>${a}</strong>`);
+      for (const x of sems) {
+        frases.push(`Comparando con tus días iguales de la semana, ${esos()} tuvieron ${x.mas ? "más" : "menos"} seguido ${x.b}: ${x.con}% contra ${x.sin}%.`);
+      }
       if (cants.length) {
         const una = (c) => {
           const [suj, pl, fem] = c.suj;
           const num = `${c.con}${c.unidad} contra ${c.sin}${c.unidad}`;
           return `${suj} ${pl ? "son" : "es"} más ${(c.sube ? "alt" : "baj") + (fem ? "a" : "o") + (pl ? "s" : "")}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
         };
-        frases.push(`${dias.length ? "Esos días" : `Los días con <strong>${a}</strong>`} ${y(cants.map(una))}.`);
+        const e = esos();
+        frases.push(`${e[0].toUpperCase()}${e.slice(1)} ${y(cants.map(una))}.`);
       }
-      if (subens.length) {
-        const [sa, pa] = subens[0].sujA;
-        frases.push(`Cuando ${pa ? "suben" : "sube"} ${sa}, ${y(subens.map(({ suj: [sb, pb], igual }) => `${igual ? (pb ? "suben" : "sube") : (pb ? "bajan" : "baja")} ${sb}`))}.`);
+      // Las que no se ven sin descontar la semana van aparte, y se dice.
+      for (const grupo of [subens.filter((x) => !x.oculta), subens.filter((x) => x.oculta)]) {
+        if (!grupo.length) continue;
+        const [sa, pa] = grupo[0].sujA;
+        frases.push(`Cuando ${pa ? "suben" : "sube"} ${sa}, ${y(grupo.map(({ suj: [sb, pb], igual }) => `${igual ? (pb ? "suben" : "sube") : (pb ? "bajan" : "baja")} ${sb}`))}.` +
+          (grupo[0].oculta ? ` ${TPRO.es.rel.oculta}` : ""));
       }
       return frases.join(" ");
     },
@@ -5952,24 +5965,33 @@ const TPRO = {
       descanso: ["your hours of rest", true],
     },
     vocSujetoInt: (nombre) => [`the intensity of ${nombre}`, false],
-    vocGrupo: (a, diasA, pares, invs, cants, subens) => {
+    vocGrupo: (a, g) => {
       const y = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
+      const pares = g.pares || [], invs = g.invs || [], sems = g.sems || [], cants = g.cants || [], subens = g.subens || [];
       const frases = [];
       const dias = [];
-      if (pares.length) dias.push(y(pares.map((x, i) => (i === 0 ? `<strong>${x.juntos}</strong> also had ${x.b}` : `<strong>${x.juntos}</strong> ${x.b}`))));
-      if (invs.length) dias.push(y(invs.map((x) => (x.juntos === 0 ? `none had ${x.b}` : `only <strong>${x.juntos}</strong> had ${x.b}`))));
-      if (dias.length) frases.push(`Of your ${diasA} days with <strong>${a}</strong>, ${dias.join("; ")}.`);
+      const cab = (pares[0] || invs[0] || {}).dias;
+      const de = (x) => (x.dias !== cab ? ` (of ${x.dias})` : "");
+      if (pares.length) dias.push(y(pares.map((x, i) => `<strong>${x.juntos}</strong>${de(x)} ${i === 0 ? "also had " : ""}${x.b}`)));
+      if (invs.length) dias.push(y(invs.map((x) => (x.juntos === 0 ? `none${de(x)} had ${x.b}` : `only <strong>${x.juntos}</strong>${de(x)} had ${x.b}`))));
+      if (dias.length) frases.push(`Of your ${cab} days with <strong>${a}</strong>, ${dias.join("; ")}.`);
+      const esos = () => (frases.length ? "those days" : `days with <strong>${a}</strong>`);
+      for (const x of sems) {
+        frases.push(`Compared with your same weekdays, ${esos()} ${x.mas ? "more" : "less"} often had ${x.b}: ${x.con}% vs ${x.sin}%.`);
+      }
       if (cants.length) {
         const una = (c) => {
           const [suj, pl] = c.suj;
           const num = `${c.con}${c.unidad} vs ${c.sin}${c.unidad}`;
           return `${suj} ${pl ? "are" : "is"} ${c.sube ? "higher" : "lower"}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
         };
-        frases.push(`${dias.length ? "On those days" : `On days with <strong>${a}</strong>`} ${y(cants.map(una))}.`);
+        frases.push(`On ${esos()} ${y(cants.map(una))}.`);
       }
-      if (subens.length) {
-        const [sa, pa] = subens[0].sujA;
-        frases.push(`When ${sa} ${pa ? "go" : "goes"} up, ${y(subens.map(({ suj: [sb, pb], igual }) => `${sb} ${pb ? "go" : "goes"} ${igual ? "up" : "down"}`))}.`);
+      for (const grupo of [subens.filter((x) => !x.oculta), subens.filter((x) => x.oculta)]) {
+        if (!grupo.length) continue;
+        const [sa, pa] = grupo[0].sujA;
+        frases.push(`When ${sa} ${pa ? "go" : "goes"} up, ${y(grupo.map(({ suj: [sb, pb], igual }) => `${sb} ${pb ? "go" : "goes"} ${igual ? "up" : "down"}`))}.` +
+          (grupo[0].oculta ? ` ${TPRO.en.rel.oculta}` : ""));
       }
       return frases.join(" ");
     },
@@ -6952,6 +6974,10 @@ const VOCAB_MIN_DIAS = 20;
 // Qué va junto: una respuesta entra si al menos 10 días es distinta de lo de
 // siempre; se muestra desde r = 0,4; hasta 12 líneas.
 const VOCAB_MIN_DISTINTOS = 10;
+// Medido con la v143 (cantidades cruzadas entre sí incluidas): con datos
+// reales con las respuestas corridas en el tiempo para romper toda relación,
+// 0 de 200 muestran alguna línea; con historiales inventados sin relación
+// (200 por largo), 9 a los 90 días, 7 a los 120 y 0 a los 245, 365 y 730.
 const VOCAB_VER_R = 0.4;
 const VOCAB_MAX_CRUCES = 12;
 const VOCAB_PCT = ["cPos", "cMundo", "fExp", "fAtr", "fArm", "fAvr"];
@@ -6960,6 +6986,9 @@ const VOCAB_FUE = ["fFuerza", "fImpotencia"];
 // Cómo fue el día (esforzado, inercia, relajado) no se cruza con las horas de
 // sueño, actividad y descanso: dicen lo mismo, cómo se pasó el día.
 const VOCAB_COMO_DIA = ["mEsforzado", "mInercia", "mRelajado"];
+// De cuál de las seis variables es cada cantidad (C1, C2, F1, F2, M1). Dos de
+// la misma se reparten un mismo total y no se cruzan.
+const VOCAB_VAR = { cMundo: 0, cPos: 1, fExp: 2, fAtr: 3, fArm: 3, fAvr: 3, sueno: 4, actividad: 4, descanso: 4 };
 
 const VOCAB_LABELS_COG = {
   cErrores: "errores", cAciertos: "aciertos", cContemplativo: "contemplativo",
@@ -7809,35 +7838,47 @@ function filtrarPorEvidencia(items, pruebas, q) {
 // Sentimientos, contenidos de lo que pensaste, fuerza e impotencia,
 // acontecimientos, los porcentajes y las horas. No depende del inventario de
 // sentimientos ni de las seis variables.
-// Cada respuesta se prueba tal como se anotó (su intensidad, con 0 cuando no
-// estuvo), y según cómo sea se dice de una manera:
-//  - las que faltan al menos 10 días y aparecen al menos 10 se cuentan por
-//    días ("de tus 18 días con…"), y el texto solo sale si, contando por
-//    días y sin el día de la semana, va para el mismo lado que la prueba;
-//  - los porcentajes y las horas son cantidades;
-//  - una respuesta que está casi todos los días también es una cantidad: su
-//    intensidad (ahí lo que varía es cuánto, no si está).
-// Se probó mirar solo si la respuesta estuvo o no (v139) y se perdía lo que
-// vive en la intensidad: con datos reales, molestia y crítica al mundo daban
-// 0,42 con la intensidad y 0,24 por sí o no; desgano y pérdida, 0,40 y 0,32.
-// Los días de más molestia son los de crítica al mundo.
-// Cada par, con la prueba de las relaciones: sin el día de la semana (si no,
-// el fin de semana junta todo lo que pasa el fin de semana: gozo con relajado
-// y con contemplativo), con N efectivo, la corrección por muchas pruebas,
-// igual en las dos mitades y solo desde r = 0,4, en los dos sentidos.
-// Los números que se muestran también van sin el día de la semana: los días
-// con la respuesta contra los demás días del mismo día de la semana. Con los
-// promedios tal cual, una respuesta que cae en ciertos días de la semana
-// podía mostrar lo contrario de lo que se probó.
-// No se cruzan los porcentajes y las horas entre sí: son las relaciones entre
-// las seis variables, que ya se dicen una vez.
-// Medido: con datos reales mezclados para romper toda relación, 0 de 200
-// muestran alguna línea; con historiales inventados sin relación (200 por
-// largo), 8 a los 90 días, 7 a los 120 y 0 a los 245, 365 y 730. Debajo de
-// 0,4 la prueba confirma algo falso en 1 de cada 4 mezclas: no se muestra.
-// No se miran relaciones de un día al siguiente entre respuestas: con las
-// relaciones rotas, esa prueba daba algo falso en 22 de 30 mezclas.
-function calcularRelacionesItems(registros, fechas = null) {
+//
+// LA PRUEBA. Cada respuesta se prueba tal como se anotó (su intensidad, con 0
+// cuando no estuvo). Cada par, con la prueba de las relaciones: sin el día de
+// la semana (si no, el fin de semana junta todo lo que pasa el fin de semana:
+// gozo con relajado y con contemplativo), con N efectivo, la corrección por
+// muchas pruebas, igual en las dos mitades y solo desde r = 0,4, en los dos
+// sentidos. Se probó mirar solo si la respuesta estuvo o no (v139) y se perdía
+// lo que vive en la intensidad: con datos reales, molestia y crítica al mundo
+// daban 0,42 con la intensidad y 0,24 por sí o no.
+//
+// QUÉ SE CRUZA. Todo con todo, salvo:
+//  - lo que se reparte un mismo total: atracción, armonía y rechazo (suman
+//    100) y las horas de sueño, actividad y descanso (son el mismo día);
+//  - cómo fue el día (esforzado, inercia, relajado) con las horas: dicen lo
+//    mismo.
+// Dos cantidades cuya relación ya se dice entre las seis variables (por
+// ejemplo pensamientos positivos y atracción, que es C2 con F2) se prueban
+// pero no se repiten acá: `dichas` trae los pares de variables ya dichos.
+//
+// CÓMO SE DICE. El texto dice lo mismo que se probó, con números que se
+// pueden comparar:
+//  - una respuesta que falta al menos 10 días y aparece al menos 10 se cuenta
+//    por días ("de tus 18 días con…"), contando solo los días en que las dos
+//    respuestas tienen dato: un día sin dato no es un día sin la respuesta;
+//  - los días con la respuesta se comparan con los demás días con el mismo
+//    reparto de días de la semana (los dos promedios, no uno tal cual y el
+//    otro corregido): si no, una respuesta que cae en ciertos días de la
+//    semana podía mostrar lo contrario de lo que se probó;
+//  - la cuenta por días sale solo si también así, tal cual, va para el mismo
+//    lado; si solo se ve comparando días iguales de la semana, se dice así y
+//    con porcentajes;
+//  - si mirando por días (estuvo o no) no va para el lado de la prueba, la
+//    relación está en la intensidad y se dice como intensidad;
+//  - los porcentajes, las horas y la intensidad de una respuesta que está
+//    casi todos los días son cantidades: "cuando sube…".
+//
+// Medido: ver las pruebas "que va junto" y el comentario de VOCAB_VER_R.
+// Debajo de 0,4 la prueba confirma algo falso en 1 de cada 4 mezclas: no se
+// muestra. No se miran relaciones de un día al siguiente entre respuestas:
+// con las relaciones rotas, esa prueba daba algo falso en 22 de 30 mezclas.
+function calcularRelacionesItems(registros, fechas = null, dichas = null) {
   const n = registros.length;
   if (n < REL_MIN_DIAS) return null;
   const conFechas = fechas && fechas.length === n;
@@ -7892,7 +7933,7 @@ function calcularRelacionesItems(registros, fechas = null) {
   const fam = relFamilia(), pruebas = [];
   for (let a = 0; a < items.length; a++) {
     for (let b = a + 1; b < items.length; b++) {
-      if (items[a].clase === "cant" && items[b].clase === "cant") continue;
+      if (items[a].clase === "cant" && items[b].clase === "cant" && VOCAB_VAR[items[a].key] === VOCAB_VAR[items[b].key]) continue;
       if ([[a, b], [b, a]].some(([x, y]) => VOCAB_COMO_DIA.includes(items[x].key) && items[y].tipo === "horas")) continue;
       const aj = relCorrSerie(adj[a], adj[b]);
       if (!relFin(aj.r) || aj.n < 20) continue;
@@ -7903,63 +7944,90 @@ function calcularRelacionesItems(registros, fechas = null) {
   }
   fam.cerrar();
 
-  // Cuánto cambia y entre los días con x y los días sin x, dentro del mismo
-  // día de la semana: lo mismo que mira la prueba.
-  const sinLaSemana = (x, y) => {
+  // Los días con x contra los días sin x, solo con los días en que los dos
+  // tienen dato y solo con los días de la semana en que hay de los dos. Cada
+  // día de la semana pesa lo que pesa en la prueba (n1·n0/(n1+n0)), igual
+  // para los dos promedios: así se comparan con el mismo reparto de días de
+  // la semana y su diferencia es la que mira la prueba. Los dos son promedios
+  // de lo anotado: no hay nada que recortar.
+  // (Se probó darle a cada día de la semana el peso de los días con x: para
+  // una respuesta casi toda de fin de semana, como relajado, compara casi solo
+  // fines de semana y una relación de r = −0,46 salía "28% contra 30%".)
+  const porSemana = (x, y) => {
     const s1 = Array(7).fill(0), n1 = Array(7).fill(0), s0 = Array(7).fill(0), n0 = Array(7).fill(0);
     for (let i = 0; i < n; i++) {
       if (x[i] === null || y[i] === null) continue;
       const w = dowReg[i];
       if (x[i] > 0) { s1[w] += y[i]; n1[w]++; } else { s0[w] += y[i]; n0[w]++; }
     }
-    let suma = 0, peso = 0;
+    let con = 0, sin = 0, peso = 0;
     for (let w = 0; w < 7; w++) {
       if (!n1[w] || !n0[w]) continue;
       const om = (n1[w] * n0[w]) / (n1[w] + n0[w]);
-      suma += om * (s1[w] / n1[w] - s0[w] / n0[w]); peso += om;
+      con += om * (s1[w] / n1[w]); sin += om * (s0[w] / n0[w]); peso += om;
     }
-    return peso > 0 ? suma / peso : null;
+    return peso > 0 ? { con: con / peso, sin: sin / peso } : null;
   };
+  const vaPara = (k, signo) => !!k && Math.sign(k.con - k.sin) === signo;
+  // Sin descontar la semana, ¿se ve para el mismo lado?
+  const seVe = (A, B, signo) => {
+    const c = relCorrSerie(A.serie, B.serie).r;
+    return relFin(c) && Math.sign(c) === signo && Math.abs(c) >= REL_VER_OCULTA;
+  };
+  const sube = (A, B, cA, cB, t) => ({ tipo: "suben", a: A.key, tipoA: A.tipo, claseA: cA, b: B.key, tipoB: B.tipo, claseB: cB,
+    igual: t.efecto > 0, oculta: !seVe(A, B, Math.sign(t.efecto)) });
   const vistos = [];
   let descartados = 0;
   for (const t of pruebas) {
-    let linea = null;
+    let linea = null, callar = false;
     if (t.estado === "confirmado" && Math.abs(t.efecto) >= VOCAB_VER_R) {
-      const A = items[t.a], B = items[t.b];
+      const A = items[t.a], B = items[t.b], signo = Math.sign(t.efecto);
       if (A.clase === "pres" && B.clase === "pres") {
-        const d = sinLaSemana(A.esta, B.esta);
-        if (d !== null && Math.sign(d) === Math.sign(t.efecto)) {
+        const k = porSemana(A.esta, B.esta);
+        if (vaPara(k, signo)) {
           // Si van al revés, se cuenta desde la que aparece menos días.
-          const [X, Y] = t.efecto < 0 && B.dias < A.dias ? [B, A] : [A, B];
-          let juntos = 0;
-          for (let i = 0; i < n; i++) if (X.vals[i] > 0 && Y.vals[i] > 0) juntos++;
-          if (t.efecto < 0 || juntos >= 3) {
-            linea = { tipo: t.efecto > 0 ? "par" : "parInv", a: X.key, tipoA: X.tipo, b: Y.key, tipoB: Y.tipo, juntos, diasA: X.dias };
+          const [X, Y] = signo < 0 && B.dias < A.dias ? [B, A] : [A, B];
+          let juntos = 0, diasX = 0, yOtros = 0, otros = 0;
+          for (let i = 0; i < n; i++) {
+            if (X.esta[i] === null || Y.esta[i] === null) continue;
+            if (X.esta[i]) { diasX++; if (Y.esta[i]) juntos++; } else { otros++; if (Y.esta[i]) yOtros++; }
+          }
+          const talCual = diasX && otros ? Math.sign(juntos / diasX - yOtros / otros) : 0;
+          if (talCual === signo) {
+            if (signo < 0 || juntos >= 3) linea = { tipo: signo > 0 ? "par" : "parInv", a: X.key, tipoA: X.tipo, b: Y.key, tipoB: Y.tipo, juntos, diasA: diasX };
+            else callar = true;
+          } else {
+            // Solo se ve comparando días iguales de la semana.
+            linea = { tipo: "parSem", a: A.key, tipoA: A.tipo, b: B.key, tipoB: B.tipo,
+              con: Math.round(k.con * 100), sin: Math.round(k.sin * 100), mas: signo > 0 };
           }
         }
+        if (!linea && !callar) linea = sube(A, B, "int", "int", t);
       } else if (A.clase === "pres" || B.clase === "pres") {
         const [X, Q] = A.clase === "pres" ? [A, B] : [B, A];
-        const d = sinLaSemana(X.vals, Q.vals);
-        let s = 0, c = 0;
-        for (let i = 0; i < n; i++) if (X.vals[i] > 0 && Q.vals[i] !== null) { s += Q.vals[i]; c++; }
-        if (d !== null && c > 0 && Math.sign(d) === Math.sign(t.efecto)) {
-          const tope = Q.tipo === "pct" ? 100 : Q.tipo === "horas" ? 24 : Infinity;
+        const k = porSemana(X.esta, Q.vals);
+        if (vaPara(k, signo)) {
           const fmt = (v) => (Q.tipo === "pct" ? String(Math.round(v)) : v.toFixed(1));
-          const con = fmt(s / c), sin = fmt(Math.min(tope, Math.max(0, s / c - d)));
-          if (con !== sin) linea = { tipo: "cant", a: X.key, tipoA: X.tipo, q: Q.key, tipoQ: Q.tipo, claseQ: Q.clase, con, sin, sube: d > 0, diasA: X.dias };
+          const con = fmt(k.con), sin = fmt(k.sin);
+          if (con !== sin) linea = { tipo: "cant", a: X.key, tipoA: X.tipo, q: Q.key, tipoQ: Q.tipo, claseQ: Q.clase, con, sin, sube: signo > 0 };
+          else callar = true;
         }
+        if (!linea && !callar) linea = sube(X, Q, "int", Q.clase, t);
+      } else if (A.clase === "cant" && B.clase === "cant" && dichas &&
+        dichas.has([VOCAB_VAR[A.key], VOCAB_VAR[B.key]].sort().join("-"))) {
+        callar = true; // ya se dice entre las seis variables
       } else {
-        linea = { tipo: "suben", a: A.key, tipoA: A.tipo, claseA: A.clase, b: B.key, tipoB: B.tipo, claseB: B.clase, igual: t.efecto > 0 };
+        linea = sube(A, B, A.clase, B.clase, t);
       }
     }
     if (linea) vistos.push({ ...linea, r: t.efecto });
-    else if (t.p < 0.05) descartados++;
+    else if (!callar && t.p < 0.05) descartados++;
   }
   vistos.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
   return { cruces: vistos.slice(0, VOCAB_MAX_CRUCES), pruebas: pruebas.length, descartados };
 }
 
-function calcularVocabulario(registros, fechas = null) {
+function calcularVocabulario(registros, fechas = null, dichas = null) {
   const n = registros.length;
   if (n < VOCAB_MIN_DIAS) return null;
 
@@ -7999,7 +8067,7 @@ function calcularVocabulario(registros, fechas = null) {
   const diversidad = mean(divPorDia);
 
   // ── Qué va junto el mismo día: aparte, no depende de los sentimientos ──
-  const rel = calcularRelacionesItems(registros, fechas);
+  const rel = calcularRelacionesItems(registros, fechas, dichas);
   if (inventario.length === 0 && !(rel && rel.cruces.length)) return null;
 
   // ── Rarezas: sentimientos que aparecieron 1-3 veces ──
@@ -9576,9 +9644,6 @@ function correrAnalisisPro() {
   // Secuencias ocultas (HMM)
   const hmm = calcularHMM(scores, n, fechas);
 
-  // Vocabulario de ítems crudos (sin curvas)
-  const vocabulario = calcularVocabulario(registros, fechas);
-
   // Tensión entre fuerza y deseo, y entre hecho y juicio
   const tensiones = calcularTensiones(scores, n);
 
@@ -9592,6 +9657,14 @@ function correrAnalisisPro() {
   } catch (e) {
     try { console.debug("[ciclos] calcularRelaciones: " + (e && e.message)); } catch {}
   }
+
+  // Vocabulario de ítems crudos (sin curvas). Va después de las relaciones:
+  // lo que ya se dice entre las seis variables no se repite entre respuestas.
+  const dichas = new Set();
+  for (const t of (relaciones && relaciones.matriz) || []) {
+    if (t.estado === "confirmado" && relFin(t.efecto) && Math.abs(t.efecto) >= REL_VER_R) dichas.add([t.i, t.j].sort().join("-"));
+  }
+  const vocabulario = calcularVocabulario(registros, fechas, dichas);
 
   // Aviso si el registro viene con muy poca variación
   const bajaVariacion = detectarBajaVariacion(scores, n, coherencia);
@@ -10358,15 +10431,16 @@ function mostrarResultadosPro(r) {
       const grupos = new Map();
       for (const c of vb.cruces) {
         const k = `${c.tipoA}:${c.a}`;
-        if (!grupos.has(k)) grupos.set(k, { c, pares: [], invs: [], cants: [], subens: [] });
+        if (!grupos.has(k)) grupos.set(k, { c, pares: [], invs: [], sems: [], cants: [], subens: [] });
         const g = grupos.get(k);
-        if (c.tipo === "par") g.pares.push({ b: etiq(c.b, c.tipoB), juntos: c.juntos });
-        else if (c.tipo === "parInv") g.invs.push({ b: etiq(c.b, c.tipoB), juntos: c.juntos });
+        if (c.tipo === "par") g.pares.push({ b: etiq(c.b, c.tipoB), juntos: c.juntos, dias: c.diasA });
+        else if (c.tipo === "parInv") g.invs.push({ b: etiq(c.b, c.tipoB), juntos: c.juntos, dias: c.diasA });
+        else if (c.tipo === "parSem") g.sems.push({ b: etiq(c.b, c.tipoB), con: c.con, sin: c.sin, mas: c.mas });
         else if (c.tipo === "cant") g.cants.push({ suj: sujeto(c.q, c.tipoQ, c.claseQ), con: c.con, sin: c.sin, sube: c.sube, unidad: c.tipoQ === "pct" ? "%" : "" });
-        else if (c.tipo === "suben") g.subens.push({ sujA: sujeto(c.a, c.tipoA, c.claseA), suj: sujeto(c.b, c.tipoB, c.claseB), igual: c.igual });
+        else if (c.tipo === "suben") g.subens.push({ sujA: sujeto(c.a, c.tipoA, c.claseA), suj: sujeto(c.b, c.tipoB, c.claseB), igual: c.igual, oculta: !!c.oculta });
       }
       for (const g of grupos.values()) {
-        const txt = P.vocGrupo(etiq(g.c.a, g.c.tipoA), g.c.diasA, g.pares, g.invs, g.cants, g.subens);
+        const txt = P.vocGrupo(etiq(g.c.a, g.c.tipoA), g);
         if (txt) html += `<div class="pro-item">${txt}</div>`;
       }
     }
