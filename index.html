@@ -85,18 +85,18 @@
   <!-- Tipografías alojadas con la app, no pedidas a Google: así Ciclos no
        avisa de cada visita a un tercero y no se queda sin tipografía si la
        red del visitante bloquea ese dominio. -->
-  <link rel="stylesheet" href="fuentes.css?v=143">
+  <link rel="stylesheet" href="fuentes.css?v=149">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0d0d14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ciclos">
-  <link rel="stylesheet" href="styles.css?v=143">
+  <link rel="stylesheet" href="styles.css?v=149">
   <!-- Chart.js alojado con la app. Desde el CDN, cualquier bloqueador de
        publicidad o red que lo filtrara dejaba a Ciclos sin textos, sin
        bienvenida y sin análisis: analytics.js nombra Chart en su nivel
        superior y se cortaba ahí. -->
-  <script src="chart.umd.js?v=143"></script>
+  <script src="chart.umd.js?v=149"></script>
   <!-- Un error de JavaScript corta el resto del archivo en silencio: la app
        queda a medias y desde afuera parece que "un botón no anda". Esto lo
        muestra en pantalla en vez de esconderlo en la consola. Abriendo el
@@ -104,7 +104,7 @@
        ("Script error."), así que además se revisa hasta dónde llegó a
        ejecutarse cada archivo, que eso sí se puede saber siempre. -->
   <script>
-    window.CICLOS_VER = "143";
+    window.CICLOS_VER = "149";
     window.__ciclosErr = [];
     window.__ciclosDiag = function (msg) {
       window.__ciclosErr.push(msg);
@@ -357,6 +357,11 @@
          competía por el ancho y estiraba los seis botones a lo alto. -->
     <div id="recordatorio-export" style="display:none;"></div>
     <div class="resurfacing" id="resurfacing" style="display:none;" onclick="abrirDiario()"></div>
+    <!-- Aparte y discreto, abajo de todo: borra la historia de este navegador. -->
+    <div style="text-align:center;margin-top:1.2rem;">
+      <button onclick="empezarDeNuevo()" data-i18n="btnEmpezarDeNuevo"
+        style="background:none;border:none;color:var(--dim);font-family:inherit;font-size:0.65rem;letter-spacing:0.08em;cursor:pointer;opacity:0.7;padding:0.3rem 0.6rem;">↺ empezar de nuevo</button>
+    </div>
     <input type="file" id="importFile" accept=".csv,.json" style="display:none;" onchange="importarDatos(event)">
     <div class="saved-msg" id="savedMsg"></div>
   </div>
@@ -484,8 +489,8 @@
   <!-- El ?v= fuerza al navegador a traer la versión nueva al publicar.
        Sin esto los usuarios siguen viendo la anterior aunque el servidor
        ya tenga la actualizada. Subir el número en cada publicación. -->
-  <script src="analytics.js?v=143" defer></script>
-  <script src="script.js?v=143" defer></script>
+  <script src="analytics.js?v=149" defer></script>
+  <script src="script.js?v=149" defer></script>
   <!-- Modal análisis pro -->
   <div id="modal-pro" class="modal-overlay" style="display:none;">
     <div class="modal-container" style="max-width:700px;width:90%;">
@@ -521,8 +526,8 @@
         <div class="bienv-presenta">
           <!-- La tapa cambia con el idioma; analytics.js elige cuál según
                data-src-es / data-src-en. -->
-          <img src="libro.jpg?v=143" class="bienv-portada" width="300" height="480"
-            data-src-es="libro.jpg?v=143" data-src-en="libro2.jpg?v=143"
+          <img src="libro.jpg?v=149" class="bienv-portada" width="300" height="480"
+            data-src-es="libro.jpg?v=149" data-src-en="libro2.jpg?v=149"
             data-alt-es="Sabiduría Globalizada del s.XXI — Federico Sulimovich"
             data-alt-en="Globalized Wisdom of the XXI Century — Federico Sulimovich"
             alt="Sabiduría Globalizada del s.XXI — Federico Sulimovich">
@@ -544,7 +549,7 @@
         <button class="submit-btn" onclick="cerrarBienvenida()" id="bienv-btn">empezar</button>
         <!-- Sello de versión: si esto no dice lo que tiene que decir, el
              navegador está sirviendo archivos viejos de su caché. -->
-        <div class="bienv-sello">v143</div>
+        <div class="bienv-sello">v149</div>
       </div>
     </div>
   </div>

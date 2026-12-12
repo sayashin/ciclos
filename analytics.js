@@ -114,6 +114,14 @@ const T = {
     // "CSV" y "JSON" no significan nada para quien no programa.
     btnRespaldo: "⬆ exportar base de datos",
     btnExportarCSV2: "⬆ exportar para planilla",
+    // Empezar de nuevo: para que otra persona use la app en la misma
+    // computadora con su propia historia.
+    btnEmpezarDeNuevo: "↺ empezar de nuevo",
+    reinicioNada: "No hay nada guardado: ya podés empezar.",
+    reinicioExportar: (n) => `Antes de empezar de nuevo, ¿querés exportar una copia de tus ${n} registros?\n\nAceptar = exportar · Cancelar = seguir sin copia`,
+    reinicioConfirmar: (n) => `Esto borra de este navegador tus ${n} registros, y no se puede deshacer.\n\nPara confirmar, escribí: borrar`,
+    reinicioPalabra: "borrar",
+    reinicioNoBorrado: "No se borró nada.",
     sinRegistrar: " sin registrar",
     tocarParaBorrar: "tocá el número para dejarlo sin registrar",
     labelVosMismo: "en ti mismo",
@@ -402,6 +410,12 @@ const T = {
     sinDatosExportar: "There is no data to export.",
     btnRespaldo: "⬆ export database",
     btnExportarCSV2: "⬆ export for spreadsheet",
+    btnEmpezarDeNuevo: "↺ start over",
+    reinicioNada: "Nothing is saved: you can start right away.",
+    reinicioExportar: (n) => `Before starting over, do you want to export a copy of your ${n} records?\n\nOK = export · Cancel = continue without a copy`,
+    reinicioConfirmar: (n) => `This deletes your ${n} records from this browser, and it can't be undone.\n\nTo confirm, type: delete`,
+    reinicioPalabra: "delete",
+    reinicioNoBorrado: "Nothing was deleted.",
     sinRegistrar: " not logged",
     tocarParaBorrar: "tap the number to leave it unlogged",
     labelVosMismo: "in yourself",
@@ -4543,7 +4557,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "143"; // v143: auditoría 24 — "qué va junto": los dos promedios con la misma semana, días sin dato fuera de la cuenta, cantidades entre sí, y lo que solo se ve por intensidad o por día de la semana se dice así
+const PRO_CACHE_VERSION = "149"; // v149: botón "empezar de nuevo"
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5326,7 +5340,7 @@ const TPRO = {
       otrasTitulo: "otras relaciones del mismo día",
       // Las que reciben una lista dicen todo lo que va con una misma variable
       // o un mismo acontecimiento en una frase.
-      lista: (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`),
+      lista: listaEs,
       linea: (polA, polB) => `Los días que vas más hacia ${polA} de lo habitual, también vas más ${TPRO.es.rel.lista([].concat(polB).map((x) => `hacia ${x}`))}.`,
       tambien: (polos) => `Esos días también vas más ${TPRO.es.rel.lista(polos.map((x) => `hacia ${x}`))}.`,
       ocultaDe: (polos) => `La relación con ${TPRO.es.rel.lista(polos)} no se ve sin descontar tu rutina semanal.`,
@@ -5568,7 +5582,7 @@ const TPRO = {
 
     // ── Vocabulario ──
     vocCogLabels: {
-      cErrores: "errores", cAciertos: "aciertos", cContemplativo: "contemplativo",
+      cErrores: "errores", cAciertos: "aciertos", cContemplativo: "contemplación",
       cPreocupado: "preocupado", cIdeasInferioridad: "ideas de inferioridad",
       cCriticaMundo: "crítica al mundo", cIdeasMejoraSelf: "ideas de mejora propia",
       cIdeasMejoraMundo: "ideas de mejora del mundo", cRencor: "rencor",
@@ -5579,7 +5593,7 @@ const TPRO = {
       mSaludMinus: "salud −", mCreacion: "creación", mCierre: "cierre",
       mSanacion: "sanación", mDano: "daño", mSurgir: "surgir",
       mTerminar: "terminar", mNuevo: "nuevo", mTerminado: "terminado",
-      mEsforzado: "esforzado", mInercia: "inercia", mRelajado: "relajado",
+      mEsforzado: "esfuerzo", mInercia: "inercia", mRelajado: "relajación",
     },
     vocIntensidad: "intensidad",
     vocDiversidad: (d) => `diversidad: ${d} sentimientos por día en promedio`,
@@ -5588,20 +5602,26 @@ const TPRO = {
     vocNotaFiltro: (probadas, descartadas) => `Se miraron ${probadas} combinaciones y solo quedan las que no se explican por azar. Con tantos intentos algo siempre coincide, así que cada una se mide contra lo que habría dado el azar solo${descartadas > 0 ? `; ${descartadas} ${descartadas === 1 ? "quedó afuera" : "quedaron afuera"} por no llegar` : ""}.`,
     vocCruce: (a, b, juntos, diasA) => `De tus ${diasA} días con <strong>${a}</strong>, <strong>${juntos}</strong> tuvieron también ${b}.`,
     vocFueLabels: { fFuerza: "fuerza", fImpotencia: "impotencia" },
-    // Cómo se nombra cada cantidad: [texto, plural, femenino].
+    // Cómo se dice cada cantidad cuando es más (true) o menos (false). Con
+    // "más altos/más bajos", "tus pensamientos sobre el mundo son más bajos"
+    // sonaba a pensamientos malos: quiere decir que pensás menos en el mundo.
     vocSujetos: {
-      cPos: ["tus pensamientos positivos", true, false], cMundo: ["tus pensamientos sobre el mundo", true, false],
-      fExp: ["tu expansión", false, true], fAtr: ["tu atracción", false, true],
-      fArm: ["tu armonía", false, true], fAvr: ["tu rechazo", false, false],
-      sueno: ["tus horas de sueño", true, true], actividad: ["tus horas de actividad", true, true],
-      descanso: ["tus horas de descanso", true, true],
+      cPos: (m) => `tenés ${m ? "más" : "menos"} pensamientos positivos`,
+      cMundo: (m) => `pensás ${m ? "más" : "menos"} en el mundo`,
+      fExp: (m) => `vas ${m ? "más" : "menos"} hacia la expansión`,
+      fAtr: (m) => `sentís ${m ? "más" : "menos"} atracción`,
+      fArm: (m) => `sentís ${m ? "más" : "menos"} armonía`,
+      fAvr: (m) => `sentís ${m ? "más" : "menos"} rechazo`,
+      sueno: (m) => `dormís ${m ? "más" : "menos"}`,
+      actividad: (m) => `tenés ${m ? "más" : "menos"} horas de actividad`,
+      descanso: (m) => `descansás ${m ? "más" : "menos"}`,
     },
-    vocSujetoInt: (nombre) => [`la intensidad de ${nombre}`, false, true],
+    vocSujetoInt: (nombre) => (m) => `anotás ${nombre} con ${m ? "más" : "menos"} intensidad`,
     // Todo lo que va con una misma respuesta, en un solo párrafo.
     // g: { pares, invs, sems, cants, subens }. Cada par trae sus días (los que
     // tienen dato de las dos respuestas): si no son los del primero, se dicen.
     vocGrupo: (a, g) => {
-      const y = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
+      const y = listaEs;
       const pares = g.pares || [], invs = g.invs || [], sems = g.sems || [], cants = g.cants || [], subens = g.subens || [];
       const frases = [];
       const dias = [];
@@ -5616,9 +5636,8 @@ const TPRO = {
       }
       if (cants.length) {
         const una = (c) => {
-          const [suj, pl, fem] = c.suj;
           const num = `${c.con}${c.unidad} contra ${c.sin}${c.unidad}`;
-          return `${suj} ${pl ? "son" : "es"} más ${(c.sube ? "alt" : "baj") + (fem ? "a" : "o") + (pl ? "s" : "")}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
+          return `${c.suj(c.sube)}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
         };
         const e = esos();
         frases.push(`${e[0].toUpperCase()}${e.slice(1)} ${y(cants.map(una))}.`);
@@ -5626,11 +5645,89 @@ const TPRO = {
       // Las que no se ven sin descontar la semana van aparte, y se dice.
       for (const grupo of [subens.filter((x) => !x.oculta), subens.filter((x) => x.oculta)]) {
         if (!grupo.length) continue;
-        const [sa, pa] = grupo[0].sujA;
-        frases.push(`Cuando ${pa ? "suben" : "sube"} ${sa}, ${y(grupo.map(({ suj: [sb, pb], igual }) => `${igual ? (pb ? "suben" : "sube") : (pb ? "bajan" : "baja")} ${sb}`))}.` +
+        frases.push(`Cuando ${grupo[0].sujA(true)}, ${y(grupo.map((x) => x.suj(x.igual)))}.` +
           (grupo[0].oculta ? ` ${TPRO.es.rel.oculta}` : ""));
       }
       return frases.join(" ");
+    },
+    // ── Tu retrato ──
+    secRetrato: "tu retrato (conclusión)",
+    ret: {
+      y: listaEs,
+      habitual: "Lo habitual.", semana: "Tu semana.", junto: "Lo que suele ir junto.", cambio: "Lo que fue cambiando.",
+      // Sentimientos por cuántos días aparecen.
+      enDias: { casiTodos: "en casi todos tus días", mayoria: "en la mayoría de tus días", muchos: "en muchos de tus días" },
+      enCorto: { casiTodos: "en casi todos", mayoria: "en la mayoría", muchos: "en muchos" },
+      // Cuando los días con sentimientos anotados no son casi todos, las
+      // frases de sentimientos empiezan diciendo de qué días se habla.
+      sentParcial: "En los días en que anotás sentimientos, ",
+      sentFrecuentes: (partes, parcial) => partes.map((p, i) => {
+        const nombres = TPRO.es.ret.y(p.nombres);
+        return i === 0 ? `${nombres} ${p.nombres.length > 1 ? "están" : "está"} ${TPRO.es.ret[parcial ? "enCorto" : "enDias"][p.nivel]}` : `${nombres} ${TPRO.es.ret.enCorto[p.nivel]}`;
+      }).reduce((a, x, i, l) => (i === 0 ? x : a + (i === l.length - 1 ? ", y " : ", ") + x), "") + ".",
+      sentMenos: (algunos, pocos, resto) => {
+        const y = TPRO.es.ret.y, partes = [];
+        if (algunos) partes.push(`${y(algunos)} ${algunos.length > 1 ? "aparecen" : "aparece"} algunos días`);
+        if (pocos) partes.push(partes.length ? `${y(pocos)} pocos` : `${y(pocos)} ${pocos.length > 1 ? "aparecen" : "aparece"} pocos días`);
+        const r = resto === "casiNunca" ? "casi nunca o nunca" : "nunca";
+        if (!partes.length) return resto ? `El resto, ${r}.` : "";
+        const t = partes.join(", y ");
+        return `${t[0].toUpperCase()}${t.slice(1)}${resto ? `; el resto, ${r}` : ""}.`;
+      },
+      pos: { mayor: "Lo que pensás es mayormente positivo.", parejo: "Lo que pensás es tan positivo como negativo.", menor: "Lo que pensás es mayormente negativo." },
+      cog: (l) => (l.length === 1 ? `De tus pensamientos, lo que más anotás es ${l[0]}.` : `De tus pensamientos, lo que más anotás es ${l[0]}; después, ${TPRO.es.ret.y(l.slice(1))}.`),
+      dias: ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"],
+      grupoDias: (ws) => {
+        const D = TPRO.es.ret.dias, orden = ws.map((w) => (w + 6) % 7).sort((a, b) => a - b);
+        const seguidos = orden.every((x, i) => i === 0 || x === orden[i - 1] + 1);
+        const nom = (x) => D[(x + 1) % 7];
+        if (seguidos && orden.length >= 3) return `de ${nom(orden[0])} a ${nom(orden[orden.length - 1])}`;
+        return TPRO.es.ret.y(orden.map(nom));
+      },
+      // Cómo se dice cada cantidad en la semana: [cuando es más, cuando es menos].
+      q: {
+        cMundo: ["pensás más en el mundo", "pensás más en vos"],
+        cPos: ["lo que pensás es más positivo", "lo que pensás es más negativo"],
+        fExp: ["vas más hacia la expansión", "vas más hacia la concentración"],
+        fAtr: ["sentís más atracción"], fArm: ["sentís más armonía"], fAvr: ["sentís más rechazo"],
+        actividad: ["tenés más actividad"], sueno: ["dormís más"], descanso: ["descansás más"],
+      },
+      // Un lado sin nada no se dice (antes salía "De lunes a viernes
+      // undefined."); el otro, entonces, no dice "es al revés".
+      ladoA: (dias, frases, items) => {
+        const t = [...frases];
+        if (items.length) t.push(`anotás más seguido ${TPRO.es.ret.y(items)}`);
+        if (!t.length) return "";
+        const cuerpo = t.length > 1 ? `${t.slice(0, -1).join(", ")} y ${t[t.length - 1]}` : t[0];
+        return `${dias[0].toUpperCase()}${dias.slice(1)} ${cuerpo}.`;
+      },
+      ladoB: (dias, frases, items, aVacio) => {
+        const t = [...frases];
+        if (items.length) t.push(`anotás más seguido ${TPRO.es.ret.y(items)}`);
+        const D = `${dias[0].toUpperCase()}${dias.slice(1)}`;
+        if (!t.length) return aVacio ? "" : `${D} es al revés.`;
+        const cuerpo = t.length > 1 ? `${t.slice(0, -1).join(", ")} y ${t[t.length - 1]}` : t[0];
+        return aVacio ? `${D} ${cuerpo}.` : `${D} es al revés: ${cuerpo}.`;
+      },
+      medio: (dia, mas) => `El ${dia} queda en el medio${mas ? `, y es el día con más ${mas}` : ""}.`,
+      posIgual: "Lo positivo de lo que pensás casi no cambia en toda la semana.",
+      // Lo que suele ir junto.
+      juntoFrase: (a, partes) => `Cuando anotás ${a}, ${partes.map((p, i) => {
+        const yy = i === 0 ? "" : "y ";
+        return {
+          casiSiempre: `${yy}casi siempre anotás también ${p.b}`, mayoria: `${yy}la mayoría de las veces anotás también ${p.b}`,
+          mitad: `${yy}la mitad de las veces anotás también ${p.b}`, mas: `${yy}anotás ${p.b} más que otros días`,
+          nunca: `${yy}nunca anotás ${p.b}`, casiNunca: `${yy}casi nunca anotás ${p.b}`, menos: `${yy}anotás ${p.b} menos que otros días`,
+        }[p.como];
+      }).join(", ")}.`,
+      // Lo que fue cambiando.
+      igual: "Lo que más anotás es lo mismo al principio de tu historial que ahora.",
+      empieza: (l) => `En la segunda mitad empezás a anotar ${TPRO.es.ret.y(l)}, que antes no anotabas.`,
+      deja: (l) => `En la segunda mitad dejás de anotar ${TPRO.es.ret.y(l)}.`,
+      mas: (l) => `En la segunda mitad anotás más seguido ${TPRO.es.ret.y(l)}.`,
+      menos: (l) => `En la segunda mitad anotás menos seguido ${TPRO.es.ret.y(l)}.`,
+      // Porcentajes y horas: las de dos polos se dicen por el polo que sube.
+      cant: (l) => `En la segunda mitad ${TPRO.es.ret.y(l.map((x) => TPRO.es.ret.q[x.k][x.mas ? 0 : 1] || TPRO.es.vocSujetos[x.k](x.mas)))}.`,
     },
     // El grado ("algo", "bastante", "mucho") viene de la proporción entre los
     // dos lados: así la frase cambia de tono en vez de aparecer y desaparecer.
@@ -5937,7 +6034,7 @@ const TPRO = {
     predSinVentajaNota: "\"Pure weather\" means trying to guess how any particular day will go doesn't help: you get closer by assuming you'll be your usual self.",
 
     vocCogLabels: {
-      cErrores: "mistakes", cAciertos: "successes", cContemplativo: "contemplative",
+      cErrores: "mistakes", cAciertos: "successes", cContemplativo: "contemplation",
       cPreocupado: "worried", cIdeasInferioridad: "inferiority thoughts",
       cCriticaMundo: "criticism of the world", cIdeasMejoraSelf: "self-improvement ideas",
       cIdeasMejoraMundo: "world-improvement ideas", cRencor: "resentment",
@@ -5948,7 +6045,7 @@ const TPRO = {
       mSaludMinus: "health −", mCreacion: "creation", mCierre: "completion",
       mSanacion: "healing", mDano: "harm", mSurgir: "emergence",
       mTerminar: "ending", mNuevo: "new", mTerminado: "finished",
-      mEsforzado: "effortful", mInercia: "inertia", mRelajado: "relaxed",
+      mEsforzado: "effort", mInercia: "inertia", mRelajado: "relaxation",
     },
     vocIntensidad: "intensity",
     vocDiversidad: (d) => `diversity: ${d} feelings per day on average`,
@@ -5958,13 +6055,17 @@ const TPRO = {
     vocCruce: (a, b, juntos, diasA) => `Of your ${diasA} days with <strong>${a}</strong>, <strong>${juntos}</strong> also had ${b}.`,
     vocFueLabels: { fFuerza: "strength", fImpotencia: "powerlessness" },
     vocSujetos: {
-      cPos: ["your positive thoughts", true], cMundo: ["your thoughts about the world", true],
-      fExp: ["your expansion", false], fAtr: ["your attraction", false],
-      fArm: ["your harmony", false], fAvr: ["your rejection", false],
-      sueno: ["your hours of sleep", true], actividad: ["your hours of activity", true],
-      descanso: ["your hours of rest", true],
+      cPos: (m) => `you have ${m ? "more" : "fewer"} positive thoughts`,
+      cMundo: (m) => `you think ${m ? "more" : "less"} about the world`,
+      fExp: (m) => `you lean ${m ? "more" : "less"} toward expansion`,
+      fAtr: (m) => `you feel ${m ? "more" : "less"} attraction`,
+      fArm: (m) => `you feel ${m ? "more" : "less"} harmony`,
+      fAvr: (m) => `you feel ${m ? "more" : "less"} rejection`,
+      sueno: (m) => `you sleep ${m ? "more" : "less"}`,
+      actividad: (m) => `you have ${m ? "more" : "fewer"} hours of activity`,
+      descanso: (m) => `you rest ${m ? "more" : "less"}`,
     },
-    vocSujetoInt: (nombre) => [`the intensity of ${nombre}`, false],
+    vocSujetoInt: (nombre) => (m) => `you log ${nombre} with ${m ? "more" : "less"} intensity`,
     vocGrupo: (a, g) => {
       const y = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
       const pares = g.pares || [], invs = g.invs || [], sems = g.sems || [], cants = g.cants || [], subens = g.subens || [];
@@ -5981,19 +6082,86 @@ const TPRO = {
       }
       if (cants.length) {
         const una = (c) => {
-          const [suj, pl] = c.suj;
           const num = `${c.con}${c.unidad} vs ${c.sin}${c.unidad}`;
-          return `${suj} ${pl ? "are" : "is"} ${c.sube ? "higher" : "lower"}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
+          return `${c.suj(c.sube)}${cants.length > 1 ? ` (${num})` : `: ${num}`}`;
         };
         frases.push(`On ${esos()} ${y(cants.map(una))}.`);
       }
       for (const grupo of [subens.filter((x) => !x.oculta), subens.filter((x) => x.oculta)]) {
         if (!grupo.length) continue;
-        const [sa, pa] = grupo[0].sujA;
-        frases.push(`When ${sa} ${pa ? "go" : "goes"} up, ${y(grupo.map(({ suj: [sb, pb], igual }) => `${sb} ${pb ? "go" : "goes"} ${igual ? "up" : "down"}`))}.` +
+        frases.push(`When ${grupo[0].sujA(true)}, ${y(grupo.map((x) => x.suj(x.igual)))}.` +
           (grupo[0].oculta ? ` ${TPRO.en.rel.oculta}` : ""));
       }
       return frases.join(" ");
+    },
+    secRetrato: "your portrait (conclusion)",
+    ret: {
+      y: (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`),
+      habitual: "Your usual.", semana: "Your week.", junto: "What tends to go together.", cambio: "What has been changing.",
+      enDias: { casiTodos: "in almost all your days", mayoria: "in most of your days", muchos: "in many of your days" },
+      enCorto: { casiTodos: "in almost all", mayoria: "in most", muchos: "in many" },
+      sentParcial: "On the days you log feelings, ",
+      sentFrecuentes: (partes, parcial) => partes.map((p, i) => {
+        const nombres = TPRO.en.ret.y(p.nombres);
+        return i === 0 ? `${nombres} ${p.nombres.length > 1 ? "are" : "is"} ${TPRO.en.ret[parcial ? "enCorto" : "enDias"][p.nivel]}` : `${nombres} ${TPRO.en.ret.enCorto[p.nivel]}`;
+      }).reduce((a, x, i, l) => (i === 0 ? x : a + (i === l.length - 1 ? ", and " : ", ") + x), "") + ".",
+      sentMenos: (algunos, pocos, resto) => {
+        const y = TPRO.en.ret.y, partes = [];
+        if (algunos) partes.push(`${y(algunos)} ${algunos.length > 1 ? "show" : "shows"} up on some days`);
+        if (pocos) partes.push(partes.length ? `${y(pocos)} on few` : `${y(pocos)} ${pocos.length > 1 ? "show" : "shows"} up on few days`);
+        const r = resto === "casiNunca" ? "hardly ever or never" : "never";
+        if (!partes.length) return resto ? `The rest, ${r}.` : "";
+        const t = partes.join(", and ");
+        return `${t[0].toUpperCase()}${t.slice(1)}${resto ? `; the rest, ${r}` : ""}.`;
+      },
+      pos: { mayor: "What you think is mostly positive.", parejo: "What you think is as positive as it is negative.", menor: "What you think is mostly negative." },
+      cog: (l) => (l.length === 1 ? `Of your thoughts, what you log most is ${l[0]}.` : `Of your thoughts, what you log most is ${l[0]}; then, ${TPRO.en.ret.y(l.slice(1))}.`),
+      dias: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      grupoDias: (ws) => {
+        const D = TPRO.en.ret.dias, orden = ws.map((w) => (w + 6) % 7).sort((a, b) => a - b);
+        const seguidos = orden.every((x, i) => i === 0 || x === orden[i - 1] + 1);
+        const nom = (x) => D[(x + 1) % 7];
+        if (seguidos && orden.length >= 3) return `from ${nom(orden[0])} to ${nom(orden[orden.length - 1])}`;
+        return `on ${TPRO.en.ret.y(orden.map(nom))}`;
+      },
+      q: {
+        cMundo: ["you think more about the world", "you think more about yourself"],
+        cPos: ["what you think is more positive", "what you think is more negative"],
+        fExp: ["you lean more toward expansion", "you lean more toward concentration"],
+        fAtr: ["you feel more attraction"], fArm: ["you feel more harmony"], fAvr: ["you feel more rejection"],
+        actividad: ["you're more active"], sueno: ["you sleep more"], descanso: ["you rest more"],
+      },
+      ladoA: (dias, frases, items) => {
+        const t = [...frases];
+        if (items.length) t.push(`you log ${TPRO.en.ret.y(items)} more often`);
+        if (!t.length) return "";
+        const cuerpo = t.length > 1 ? `${t.slice(0, -1).join(", ")} and ${t[t.length - 1]}` : t[0];
+        return `${dias[0].toUpperCase()}${dias.slice(1)} ${cuerpo}.`;
+      },
+      ladoB: (dias, frases, items, aVacio) => {
+        const t = [...frases];
+        if (items.length) t.push(`you log ${TPRO.en.ret.y(items)} more often`);
+        const D = `${dias[0].toUpperCase()}${dias.slice(1)}`;
+        if (!t.length) return aVacio ? "" : `${D} it's the other way around.`;
+        const cuerpo = t.length > 1 ? `${t.slice(0, -1).join(", ")} and ${t[t.length - 1]}` : t[0];
+        return aVacio ? `${D} ${cuerpo}.` : `${D} it's the other way around: ${cuerpo}.`;
+      },
+      medio: (dia, mas) => `${dia} is in between${mas ? `, and it's the day with the most ${mas}` : ""}.`,
+      posIgual: "How positive your thoughts are barely changes across the week.",
+      juntoFrase: (a, partes) => `When you log ${a}, ${partes.map((p, i) => {
+        const yy = i === 0 ? "" : "and ";
+        return {
+          casiSiempre: `${yy}you almost always also log ${p.b}`, mayoria: `${yy}most of the time you also log ${p.b}`,
+          mitad: `${yy}half the time you also log ${p.b}`, mas: `${yy}you log ${p.b} more than on other days`,
+          nunca: `${yy}you never log ${p.b}`, casiNunca: `${yy}you hardly ever log ${p.b}`, menos: `${yy}you log ${p.b} less than on other days`,
+        }[p.como];
+      }).join(", ")}.`,
+      igual: "What you log most is the same at the start of your history as now.",
+      empieza: (l) => `In the second half you start logging ${TPRO.en.ret.y(l)}, which you didn't log before.`,
+      deja: (l) => `In the second half you stop logging ${TPRO.en.ret.y(l)}.`,
+      mas: (l) => `In the second half you log ${TPRO.en.ret.y(l)} more often.`,
+      menos: (l) => `In the second half you log ${TPRO.en.ret.y(l)} less often.`,
+      cant: (l) => `In the second half ${TPRO.en.ret.y(l.map((x) => TPRO.en.ret.q[x.k][x.mas ? 0 : 1] || TPRO.en.vocSujetos[x.k](x.mas)))}.`,
     },
     vocGrado: { algo: "somewhat more", bastante: "considerably more", mucho: "far more" },
     vocEspejos: {
@@ -6989,9 +7157,36 @@ const VOCAB_COMO_DIA = ["mEsforzado", "mInercia", "mRelajado"];
 // De cuál de las seis variables es cada cantidad (C1, C2, F1, F2, M1). Dos de
 // la misma se reparten un mismo total y no se cruzan.
 const VOCAB_VAR = { cMundo: 0, cPos: 1, fExp: 2, fAtr: 3, fArm: 3, fAvr: 3, sueno: 4, actividad: 4, descanso: 4 };
+// Cada porcentaje es parte de un total (positivo y negativo; vos y el mundo;
+// expansión y concentración; atracción, armonía y rechazo). Un día con ese
+// total en cero no tiene el dato: no es un día "0% positivo". Al cargar, las
+// respuestas que faltan quedan en 0, así que es la única forma de verlo.
+const VOCAB_TOTAL = {
+  cPos: ["cPos", "cNeg"], cMundo: ["cSujeto", "cMundo"], fExp: ["fExp", "fCon"],
+  fAtr: ["fAtr", "fArm", "fAvr"], fArm: ["fAtr", "fArm", "fAvr"], fAvr: ["fAtr", "fArm", "fAvr"],
+};
+// Y se dice como parte del total: 35 positivo y 15 negativo es lo mismo que
+// 70 y 30. Antes se usaba el número tal cual, y bajar los dos a la mitad se
+// leía como "lo que pensás es más negativo". Hay días cuyo total no da 100.
+function pctConDato(r, k) {
+  const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
+  const partes = VOCAB_TOTAL[k];
+  if (!partes) return num(r[k]);
+  let total = 0;
+  for (const parte of partes) total += num(r[parte]) || 0;
+  const v = num(r[k]);
+  return total > 0 && v !== null ? (100 * v) / total : null;
+}
+// "a, b y c" — y "e" delante de i- o hi- ("contemplativo e ideas de
+// inferioridad"), salvo diptongo ("y hielo").
+function listaEs(l) {
+  if (l.length <= 1) return l.join("");
+  const ultima = String(l[l.length - 1]).replace(/<[^>]+>/g, "").trim();
+  return `${l.slice(0, -1).join(", ")} ${/^(i|hi(?![aeo]))/i.test(ultima) ? "e" : "y"} ${l[l.length - 1]}`;
+}
 
 const VOCAB_LABELS_COG = {
-  cErrores: "errores", cAciertos: "aciertos", cContemplativo: "contemplativo",
+  cErrores: "errores", cAciertos: "aciertos", cContemplativo: "contemplación",
   cPreocupado: "preocupado", cIdeasInferioridad: "ideas de inferioridad",
   cCriticaMundo: "crítica al mundo", cIdeasMejoraSelf: "ideas de mejora propia",
   cIdeasMejoraMundo: "ideas de mejora del mundo", cRencor: "rencor",
@@ -7002,7 +7197,7 @@ const VOCAB_LABELS_MAT = {
   mSaludMinus: "salud −", mCreacion: "creación", mCierre: "cierre",
   mSanacion: "sanación", mDano: "daño", mSurgir: "surgir",
   mTerminar: "terminar", mNuevo: "nuevo", mTerminado: "terminado",
-  mEsforzado: "esforzado", mInercia: "inercia", mRelajado: "relajado",
+  mEsforzado: "esfuerzo", mInercia: "inercia", mRelajado: "relajación",
 };
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -7908,8 +8103,12 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
     if (p.a > 0) sent[p.nombre[0]] = (sent[p.nombre[0]] || 0) + 1;
     if (p.b > 0) sent[p.nombre[1]] = (sent[p.nombre[1]] || 0) + 1;
   }
+  // Un día sin ningún sentimiento anotado no se sabe si los tuvo: no cuenta
+  // como un día sin cada uno.
+  const conSent = registros.map((r) => (r.pairs || []).some((p) => (num(p?.a) || 0) > 0 || (num(p?.b) || 0) > 0));
   for (const nombre of Object.keys(sent).sort((x, y) => sent[y] - sent[x])) {
-    respuesta(nombre, "sent", registros.map((r) => {
+    respuesta(nombre, "sent", registros.map((r, i) => {
+      if (!conSent[i]) return null;
       for (const p of (r.pairs || [])) {
         if (p.nombre?.[0] === nombre) return num(p.a) || 0;
         if (p.nombre?.[1] === nombre) return num(p.b) || 0;
@@ -7920,7 +8119,7 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
   for (const k of Object.keys(VOCAB_LABELS_COG)) respuesta(k, "cog", registros.map((r) => num(r[k])));
   for (const k of Object.keys(VOCAB_LABELS_MAT)) respuesta(k, "mat", registros.map((r) => num(r[k])));
   for (const k of VOCAB_FUE) respuesta(k, "fue", registros.map((r) => num(r[k])));
-  for (const k of VOCAB_PCT) cantidad(k, "pct", registros.map((r) => num(r[k])));
+  for (const k of VOCAB_PCT) cantidad(k, "pct", registros.map((r) => pctConDato(r, k)));
   for (const k of VOCAB_HORAS) cantidad(k, "horas", registros.map((r) => horasValidas(r[k])));
   if (items.length < 2) return { cruces: [], pruebas: 0, descartados: 0 };
 
@@ -8025,6 +8224,423 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
   }
   vistos.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
   return { cruces: vistos.slice(0, VOCAB_MAX_CRUCES), pruebas: pruebas.length, descartados };
+}
+
+// ── Tu retrato ──
+// Un resumen en palabras, sin números (los números están en el resto del
+// análisis): lo habitual, cómo cambia según el día de la semana, lo que suele
+// ir junto y lo que fue cambiando. Describe, no califica: nada de "sereno" ni
+// "autoexigente". Cada frase sale de un cálculo que pasa una prueba; lo que no
+// la pasa no se dice. Las palabras ("casi todos tus días", "la mitad de las
+// veces") salen de las proporciones, con los cortes de abajo.
+const RET_MIN_DIAS = 30;
+// Cada frase de "lo habitual" necesita sus propios días con dato: al menos 30
+// y al menos la mitad del historial. Con un solo día con pensamientos anotado
+// de 60 se decía "lo que pensás es mayormente positivo".
+const retMinHabitual = (n) => Math.max(RET_MIN_DIAS, n / 2);
+// Una rutina que se repite igual todas las semanas no deja ninguna variación
+// dentro de un mismo día de la semana. Para medir las diferencias se usa esa
+// variación con un piso de un cuarto de la de todos los días juntos; sin el
+// piso, 12 horas de actividad de lunes a viernes y 2 el fin de semana, todas
+// las semanas, no se veía como rutina.
+const RET_PISO_SD = 0.25;
+const RET_SEMANA_MIN_SEMANAS = 8;
+const RET_CAMBIO_MIN_DIAS = 120;
+// Lo que se compara entre días de la semana. Las de dos polos se dicen para
+// los dos lados ("pensás más en el mundo" / "pensás más en vos"); las de uno,
+// solo donde son más.
+const RET_SEMANA_Q = ["cMundo", "cPos", "fExp", "fAtr", "fArm", "fAvr", "actividad", "sueno", "descanso"];
+// Atracción, armonía y rechazo son partes de un mismo total: si cambian, se
+// dice solo la que más cambió en puntos (si una sube, las otras bajan).
+const RET_TRIO = ["fAtr", "fArm", "fAvr"];
+// Además de medio desvío (o lo que pida cada parte), una diferencia tiene que
+// importar en lo que se anota: 5 puntos en los porcentajes, media hora en las
+// horas. Si no, con un historial muy parejo, 8,00 contra 8,01 horas salía
+// "dormís más".
+const retMinAbs = (k) => (VOCAB_HORAS.includes(k) ? 0.5 : 5);
+const RET_DOS_POLOS = ["cMundo", "cPos", "fExp"];
+// Cuántos días tiene un sentimiento → cómo se dice.
+function retFrecuencia(frac, dias) {
+  if (frac >= 0.85) return "casiTodos";
+  if (frac >= 0.5) return "mayoria";
+  if (frac >= 0.25) return "muchos";
+  if (frac >= 0.05) return "algunos";
+  if (dias >= 4) return "pocos";
+  return dias > 0 ? "casiNunca" : "nunca";
+}
+// De los días con a, en cuántos está b → cómo se dice.
+function retJuntos(prop, inversa) {
+  if (inversa) return prop === 0 ? "nunca" : prop <= 0.1 ? "casiNunca" : "menos";
+  return prop >= 0.8 ? "casiSiempre" : prop >= 0.6 ? "mayoria" : prop >= 0.4 ? "mitad" : "mas";
+}
+
+function calcularRetrato(registros, fechas, vocabulario, relaciones) {
+  const n = registros.length;
+  if (n < RET_MIN_DIAS || !fechas || fechas.length !== n) return null;
+  const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
+  const dow = fechas.map((f) => new Date(f).getDay());
+  const valorQ = (r, k) => (VOCAB_HORAS.includes(k) ? horasValidas(r[k]) : pctConDato(r, k));
+  const minHabitual = retMinHabitual(n);
+
+  // Respuestas que se cuentan por días: sentimientos, pensamientos,
+  // acontecimientos, fuerza e impotencia.
+  // Un día sin ningún sentimiento anotado no dice que ese día no hubo
+  // ninguno: puede ser que no se hayan anotado (al cargar, las dos cosas
+  // quedan iguales). Los sentimientos se cuentan sobre los días que tienen
+  // alguno.
+  const sentDe = registros.map((r) => new Set(sentimientosDeRegistro(r.pairs).map((x) => PAIRS_NAMES[x.par][x.lado])));
+  const nSent = sentDe.filter((x) => x.size > 0).length;
+  const presencia = [];
+  for (const [a, b] of PAIRS_NAMES) for (const nom of [a, b]) {
+    presencia.push({ key: nom, tipo: "sent", vals: sentDe.map((x) => (x.size ? (x.has(nom) ? 1 : 0) : null)) });
+  }
+  for (const k of Object.keys(VOCAB_LABELS_COG)) presencia.push({ key: k, tipo: "cog", vals: registros.map((r) => { const v = num(r[k]); return v === null ? null : v > 0 ? 1 : 0; }) });
+  for (const k of Object.keys(VOCAB_LABELS_MAT)) presencia.push({ key: k, tipo: "mat", vals: registros.map((r) => { const v = num(r[k]); return v === null ? null : v > 0 ? 1 : 0; }) });
+  for (const k of VOCAB_FUE) presencia.push({ key: k, tipo: "fue", vals: registros.map((r) => { const v = num(r[k]); return v === null ? null : v > 0 ? 1 : 0; }) });
+  for (const it of presencia) {
+    it.conDato = it.vals.filter((v) => v !== null).length;
+    it.dias = it.vals.filter((v) => v === 1).length;
+  }
+
+  // ── Lo habitual ──
+  const habitual = {};
+  if (nSent >= minHabitual) {
+    const niveles = {};
+    for (const it of presencia.filter((x) => x.tipo === "sent")) {
+      const nivel = retFrecuencia(it.dias / nSent, it.dias);
+      (niveles[nivel] = niveles[nivel] || []).push({ nom: it.key, d: it.dias });
+    }
+    for (const k of Object.keys(niveles)) niveles[k].sort((x, y) => y.d - x.d);
+    habitual.sent = ["casiTodos", "mayoria", "muchos", "algunos", "pocos"]
+      .filter((k) => niveles[k]).map((k) => ({ nivel: k, nombres: niveles[k].map((x) => x.nom) }));
+    habitual.resto = niveles.casiNunca ? "casiNunca" : niveles.nunca ? "nunca" : null;
+    // Si falta algún día con sentimientos (más de 1 de cada 20), se dice de
+    // cuáles se habla: "el resto, nunca" es sobre los días anotados.
+    habitual.sentParcial = nSent < 0.95 * n;
+  }
+  // Lo positivo de lo que pensás: la parte positiva del total, solo con los
+  // días que tienen algo anotado.
+  const posDias = registros.map((r) => pctConDato(r, "cPos")).filter((v) => v !== null);
+  if (posDias.length >= minHabitual) {
+    const pos = relMedia(posDias);
+    habitual.pos = pos >= 60 ? "mayor" : pos <= 40 ? "menor" : "parejo";
+  }
+  habitual.cog = presencia.filter((it) => it.tipo === "cog" && it.conDato >= minHabitual && it.dias >= VOCAB_MIN_DISTINTOS)
+    .sort((x, y) => y.dias - x.dias).slice(0, 3).map((it) => it.key);
+
+  // ── Tu semana ──
+  // Se buscan los dos grupos de días de la semana más distintos entre sí y
+  // se prueba la diferencia. Medido con 200 historiales de 245 días: con un
+  // corte limpio de lunes a viernes contra el fin de semana, no se inventa un
+  // día del medio en ninguno.
+  // Primero con los porcentajes y las horas. Si ahí no aparece ninguna
+  // diferencia, se busca el corte con lo que se anota por días (sentimientos,
+  // pensamientos, acontecimientos): alguien puede tener los mismos números
+  // toda la semana y anotar Gozo solo el fin de semana. Medido con 200
+  // historiales de 245 días sin rutina: "tu semana" aparece en 1 (antes de
+  // buscar en lo anotado, en ninguno); Gozo en 3 de cada 4 fines de semana
+  // contra 1 de cada 10 días de semana, sin otra rutina, se dice en los 200.
+  let semana = null;
+  const nSemanas = Math.round((new Date(fechas[n - 1]) - new Date(fechas[0])) / (7 * 864e5));
+  if (nSemanas >= RET_SEMANA_MIN_SEMANAS) {
+    // Cada cosa: sus valores, su promedio por día de la semana y cuánto varía
+    // dentro de un mismo día de la semana (con piso: una rutina que se repite
+    // igual todas las semanas no varía nada dentro de cada día).
+    const describir = (vals) => {
+      const porDia = [0, 1, 2, 3, 4, 5, 6].map((w) => vals.filter((v, i) => v !== null && dow[i] === w));
+      if (porDia.some((d) => d.length < 4)) return null;
+      const medias = porDia.map(relMedia);
+      let ss = 0, gl = 0;
+      porDia.forEach((d, w) => { for (const v of d) ss += (v - medias[w]) ** 2; gl += d.length - 1; });
+      // Si no se mueve nunca, no hay rutina que contar.
+      const sdTodos = relDesvio(vals);
+      let escala = 1;
+      for (const v of vals) if (v !== null && Math.abs(v) > escala) escala = Math.abs(v);
+      if (!(sdTodos > 1e-6 * escala)) return null;
+      return { vals, medias, sd: Math.max(Math.sqrt(ss / Math.max(1, gl)), RET_PISO_SD * sdTodos) };
+    };
+    const qs = RET_SEMANA_Q.map((k) => { const d = describir(registros.map((r) => valorQ(r, k))); return d && { k, ...d }; }).filter(Boolean);
+    const items = presencia.filter((it) => it.dias >= VOCAB_MIN_DISTINTOS);
+    const itemsDesc = items.map((it) => { const d = describir(it.vals); return d && { it, ...d }; }).filter(Boolean);
+    const lunes0 = (() => { const d = new Date(fechas[0]); return Math.floor((d - (dow[0] === 0 ? 6 : dow[0] - 1) * 864e5) / 864e5); })();
+    const semanaDe = (i) => Math.floor((Math.floor(new Date(fechas[i]) / 864e5) - lunes0) / 7);
+    const alfa = 0.01 / (qs.length + items.length);
+    const frecEn = (it, dias) => {
+      const v = it.vals.filter((x, i) => x !== null && dias.includes(dow[i]));
+      return v.length ? v.filter((x) => x === 1).length / v.length : null;
+    };
+
+    const probarCorte = (feats) => {
+      // El corte: el que más separa los promedios de cada día de la semana.
+      const z = feats.map((q) => { const m = relMedia(q.medias); return q.medias.map((x) => (x - m) / q.sd); });
+      let mejor = null;
+      for (let mask = 1; mask < 127; mask++) {
+        if (mask & 1) continue; // cada corte una vez: el domingo queda siempre en el segundo grupo
+        const A = [0, 1, 2, 3, 4, 5, 6].filter((w) => mask & (1 << w)), B = [0, 1, 2, 3, 4, 5, 6].filter((w) => !(mask & (1 << w)));
+        let sep = 0;
+        for (const zq of z) {
+          const ca = relMedia(A.map((w) => zq[w])), cb = relMedia(B.map((w) => zq[w]));
+          sep += ((A.length * B.length) / 7) * (ca - cb) ** 2;
+        }
+        if (!mejor || sep > mejor.sep) mejor = { A, B, sep };
+      }
+      let { A, B } = mejor;
+      if (B.length > A.length || (B.length === A.length && B.includes(1))) [A, B] = [B, A];
+      // El día que queda en el medio: puesto sobre la línea que va del
+      // promedio de su grupo (sin él) al del otro, cae entre el 20% y el 80%
+      // del camino. Un día que es del todo de su grupo cae cerca de 0.
+      let medio = null, mejorT = 1;
+      for (const [G, O] of [[A, B], [B, A]]) {
+        if (G.length < 2) continue;
+        for (const w of G) {
+          const otros = G.filter((x) => x !== w);
+          let num = 0, den = 0;
+          for (const zq of z) {
+            const ca = relMedia(otros.map((x) => zq[x])), cb = relMedia(O.map((x) => zq[x]));
+            num += (zq[w] - ca) * (cb - ca); den += (cb - ca) ** 2;
+          }
+          const t = den > 0 ? num / den : 0;
+          if (t >= 0.2 && t <= 0.8 && Math.abs(t - 0.5) < mejorT) { medio = w; mejorT = Math.abs(t - 0.5); }
+        }
+      }
+      if (medio !== null) { A = A.filter((w) => w !== medio); B = B.filter((w) => w !== medio); }
+      // La prueba, semana por semana (cada semana es una observación: los
+      // días seguidos se parecen). Una diferencia se dice si es grande (0,8
+      // desvíos o más), importa en lo que se anota y pasa la prueba con un
+      // margen estricto, porque se eligió el mejor de los 63 cortes.
+      const pareada = (vals) => {
+        const porSem = new Map();
+        vals.forEach((v, i) => {
+          if (v === null || v === undefined) return;
+          const g = A.includes(dow[i]) ? 0 : B.includes(dow[i]) ? 1 : -1;
+          if (g < 0) return;
+          const s = semanaDe(i);
+          if (!porSem.has(s)) porSem.set(s, [[], []]);
+          porSem.get(s)[g].push(v);
+        });
+        const dif = [];
+        for (const [a, b] of porSem.values()) if (a.length && b.length) dif.push(relMedia(a) - relMedia(b));
+        if (dif.length < RET_SEMANA_MIN_SEMANAS) return null;
+        const m = relMedia(dif), sd = relDesvio(dif);
+        return { m, p: sd > 0 ? relPZ(m / (sd / Math.sqrt(dif.length))) : (m !== 0 ? 0 : 1) };
+      };
+      const lado = { A: { q: [], items: [] }, B: { q: [], items: [] } };
+      const qVistas = [];
+      for (const q of qs) {
+        const t = pareada(q.vals);
+        if (!t) continue;
+        const d = t.m / q.sd;
+        if (Math.abs(d) >= 0.8 && Math.abs(t.m) >= retMinAbs(q.k) && t.p < alfa) qVistas.push({ k: q.k, d, m: t.m });
+      }
+      // De atracción, armonía y rechazo, solo la que más se aparta.
+      const trio = qVistas.filter((x) => RET_TRIO.includes(x.k)).sort((a, b) => Math.abs(b.m) - Math.abs(a.m));
+      for (const x of qVistas.filter((x) => !RET_TRIO.includes(x.k) || x === trio[0])) {
+        const masA = x.d > 0;
+        if (RET_DOS_POLOS.includes(x.k)) { lado.A.q.push({ k: x.k, mas: masA }); lado.B.q.push({ k: x.k, mas: !masA }); }
+        else lado[masA ? "A" : "B"].q.push({ k: x.k, mas: true });
+      }
+      for (const it of items) {
+        const fa = frecEn(it, A), fb = frecEn(it, B);
+        if (fa === null || fb === null || Math.abs(fa - fb) < 0.3 || Math.max(fa, fb) < 2 * Math.min(fa, fb)) continue;
+        const t = pareada(it.vals);
+        if (!t || t.p >= alfa) continue;
+        lado[fa > fb ? "A" : "B"].items.push({ key: it.key, tipo: it.tipo, dif: Math.abs(fa - fb) });
+      }
+      for (const L of [lado.A, lado.B]) L.items.sort((x, y) => y.dif - x.dif).splice(4);
+      return { A, B, medio, lado };
+    };
+
+    let corte = qs.length ? probarCorte(qs) : null;
+    if (!corte || !(corte.lado.A.q.length || corte.lado.B.q.length)) {
+      const otro = itemsDesc.length ? probarCorte(itemsDesc) : null;
+      const hay = (c) => !!c && (c.lado.A.q.length || c.lado.B.q.length || c.lado.A.items.length || c.lado.B.items.length);
+      corte = hay(otro) ? otro : null;
+    }
+    if (corte) {
+      const { A, B, medio, lado } = corte;
+      // "Lo positivo casi no cambia en toda la semana" se dice mirando los
+      // siete días, cada uno contra los otros seis (el día del medio
+      // también: antes quedaba afuera, y un viernes 60 puntos más bajo no
+      // impedía la frase). Que no haya una diferencia clara no alcanza: la
+      // diferencia vista tiene que ser chica (menos de 0,4 desvíos, la mitad
+      // de lo que cuenta como grande) y los datos tienen que descartar una
+      // grande (0,8) en cada día. Medido con 200 historiales de 245 días:
+      // cuando de verdad no cambia, se dice en 188; con el fin de semana 0,6
+      // desvíos más bajo, se dice (mal) en 16.
+      const qPos = qs.find((q) => q.k === "cPos");
+      const posIgual = !!qPos && !lado.A.q.some((x) => x.k === "cPos") && [0, 1, 2, 3, 4, 5, 6].every((w) => {
+        const a = qPos.vals.filter((v, i) => v !== null && dow[i] === w), b = qPos.vals.filter((v, i) => v !== null && dow[i] !== w);
+        const d = Math.abs(relMedia(a) - relMedia(b)) / qPos.sd;
+        return d < 0.4 && d + 1.96 * Math.sqrt(1 / a.length + 1 / b.length) < 0.8;
+      });
+      // En el día del medio, lo que tiene más que cualquier otro día.
+      let medioMas = null;
+      if (medio !== null) {
+        for (const it of items) {
+          const f = [0, 1, 2, 3, 4, 5, 6].map((w) => frecEn(it, [w]) ?? 0);
+          const otros = Math.max(...f.filter((_, w) => w !== medio));
+          if (f[medio] >= 0.5 && f[medio] >= 1.15 * otros && (!medioMas || f[medio] > medioMas.f)) medioMas = { key: it.key, tipo: it.tipo, f: f[medio] };
+        }
+      }
+      semana = { A, B, medio, medioMas: medioMas && { key: medioMas.key, tipo: medioMas.tipo }, lados: lado, posIgual };
+    }
+  }
+
+  // ── Lo que suele ir junto ──
+  // Sale de "qué va junto" (lo que ya pasó la prueba allá) y de las
+  // reacciones ante pérdidas y ganancias.
+  const grupos = new Map();
+  for (const c of ((vocabulario && vocabulario.cruces) || []).filter((c) => c.tipo === "par" || c.tipo === "parInv")) {
+    const k = `${c.tipoA}:${c.a}`;
+    if (!grupos.has(k)) grupos.set(k, { a: c.a, tipoA: c.tipoA, partes: [] });
+    const g = grupos.get(k);
+    if (g.partes.length < 2) g.partes.push({ b: c.b, tipoB: c.tipoB, como: retJuntos(c.diasA ? c.juntos / c.diasA : 0, c.tipo === "parInv") });
+  }
+  const reacciones = [];
+  const tri = (relaciones && relaciones.triangulo && relaciones.triangulo.efectos) || [];
+  for (const g of ["perdida", "ganancia"]) {
+    const f = tri.filter((x) => x.tipo === "triangulo" && x.grupo === g && x.estado === "confirmado" && REL_NOM.indexOf(x.v) >= 0 &&
+      relFin(x.efecto) && Math.abs(x.efecto) >= REL_VER_D).sort((a, b) => Math.abs(b.efecto) - Math.abs(a.efecto));
+    if (f.length) reacciones.push({ g, polos: f.map((x) => ({ v: REL_NOM.indexOf(x.v), mas: x.efecto > 0 })) });
+  }
+  const junto = grupos.size || reacciones.length ? { grupos: [...grupos.values()].slice(0, 4), reacciones } : null;
+
+  // ── Lo que fue cambiando ──
+  // Primera mitad contra segunda, cada respuesta con una prueba que:
+  //  - compara dentro de cada día de la semana (si una mitad tiene más fines
+  //    de semana anotados que la otra, lo que es del fin de semana parecía
+  //    haber cambiado);
+  //  - cuenta que los días seguidos se parecen (una racha no es un cambio);
+  //  - corrige por muchas pruebas.
+  // "Lo que más anotás es lo mismo" dice solo eso: que las respuestas más
+  // frecuentes son las mismas en las dos mitades, y además que ninguna de
+  // ellas cambió de frecuencia. Antes decía "lo habitual es lo mismo" con
+  // cinco respuestas que habían pasado de 90% a 20% de los días.
+  // Además de las respuestas que se cuentan por días, los porcentajes y las
+  // horas: si lo positivo de lo que pensás pasa de 90% a 10%, se dice. Con
+  // la misma prueba (dentro de cada día de la semana, contando las rachas) y
+  // en la misma corrección por muchas pruebas; y la diferencia tiene que ser
+  // de medio desvío o más.
+  let cambio = null;
+  if (n >= RET_CAMBIO_MIN_DIAS) {
+    const mid = Math.floor(n / 2);
+    const top = (a, b) => presencia.map((it) => ({ k: `${it.tipo}:${it.key}`, d: it.vals.slice(a, b).filter((v) => v === 1).length }))
+      .filter((x) => x.d > 0).sort((x, y) => y.d - x.d).slice(0, 5).map((x) => x.k);
+    const t1 = top(0, mid), t2 = top(mid, n);
+    const pruebas = [];
+    for (const it of presencia) {
+      if (it.dias < VOCAB_MIN_DISTINTOS) continue;
+      const nA = Array(7).fill(0), xA = Array(7).fill(0), nB = Array(7).fill(0), xB = Array(7).fill(0);
+      it.vals.forEach((v, i) => {
+        if (v === null) return;
+        if (i < mid) { nA[dow[i]]++; xA[dow[i]] += v; } else { nB[dow[i]]++; xB[dow[i]] += v; }
+      });
+      // Solo los días de la semana que están en las dos mitades.
+      let suma = 0, peso = 0, vari = 0, a = 0, b = 0, na = 0, nb = 0;
+      for (let w = 0; w < 7; w++) {
+        if (!nA[w] || !nB[w]) continue;
+        const om = (nA[w] * nB[w]) / (nA[w] + nB[w]), pw = (xA[w] + xB[w]) / (nA[w] + nB[w]);
+        suma += om * (xB[w] / nB[w] - xA[w] / nA[w]); peso += om; vari += om * pw * (1 - pw);
+        a += xA[w]; b += xB[w]; na += nA[w]; nb += nB[w];
+      }
+      if (na < RET_MIN_DIAS || nb < RET_MIN_DIAS || !(peso > 0)) continue;
+      let f = 1;
+      for (const parte of [it.vals.slice(0, mid).filter((v) => v !== null), it.vals.slice(mid).filter((v) => v !== null)]) {
+        const m = relMedia(parte);
+        let v0 = 0;
+        for (const x of parte) v0 += (x - m) ** 2;
+        if (!(v0 > 0)) continue;
+        let sAc = 0;
+        for (let k = 1; k <= 30; k++) {
+          let c = 0;
+          for (let i = k; i < parte.length; i++) c += (parte[i] - m) * (parte[i - k] - m);
+          if (!(c / v0 > 0)) break;
+          sAc += c / v0;
+        }
+        f = Math.max(f, 1 + 2 * sAc);
+      }
+      const se = Math.sqrt(vari * f) / peso;
+      if (!(se > 0)) continue;
+      pruebas.push({ key: it.key, tipo: it.tipo, a, b, sube: suma > 0, p: relPZ(suma / peso / se) });
+    }
+    for (const k of RET_SEMANA_Q) {
+      const vals = registros.map((r) => valorQ(r, k));
+      const A = [...Array(7)].map(() => []), B = [...Array(7)].map(() => []);
+      vals.forEach((v, i) => { if (v !== null) (i < mid ? A : B)[dow[i]].push(v); });
+      let suma = 0, peso = 0, vari = 0, na = 0, nb = 0;
+      const medias = [A.map(relMedia), B.map(relMedia)];
+      for (let w = 0; w < 7; w++) {
+        if (A[w].length < 2 || B[w].length < 2) continue;
+        const om = (A[w].length * B[w].length) / (A[w].length + B[w].length);
+        let ss = 0;
+        for (const x of A[w]) ss += (x - medias[0][w]) ** 2;
+        for (const x of B[w]) ss += (x - medias[1][w]) ** 2;
+        suma += om * (medias[1][w] - medias[0][w]); peso += om; vari += om * ss / (A[w].length + B[w].length - 2);
+        na += A[w].length; nb += B[w].length;
+      }
+      if (na < RET_MIN_DIAS || nb < RET_MIN_DIAS || !(peso > 0)) continue;
+      // Piso del desvío como en "tu semana": una serie que repite siempre lo
+      // mismo dentro de cada mitad no deja variación, pero puede cambiar.
+      const sdTodos = relDesvio(vals);
+      let escala = 1;
+      for (const v of vals) if (v !== null && Math.abs(v) > escala) escala = Math.abs(v);
+      if (!(sdTodos > 1e-6 * escala)) continue;
+      const sd = Math.max(Math.sqrt(vari / peso), RET_PISO_SD * sdTodos);
+      // Las rachas, con lo que queda sin el día de la semana ni la mitad.
+      const resto = vals.map((v, i) => (v === null ? null : v - medias[i < mid ? 0 : 1][dow[i]]));
+      let f = 1;
+      for (const parte of [resto.slice(0, mid).filter((v) => relFin(v)), resto.slice(mid).filter((v) => relFin(v))]) {
+        let v0 = 0;
+        for (const x of parte) v0 += x * x;
+        if (!(v0 > 0)) continue;
+        let sAc = 0;
+        for (let L = 1; L <= 30; L++) {
+          let c = 0;
+          for (let i = L; i < parte.length; i++) c += parte[i] * parte[i - L];
+          if (!(c / v0 > 0)) break;
+          sAc += c / v0;
+        }
+        f = Math.max(f, 1 + 2 * sAc);
+      }
+      const dif = suma / peso, se = sd * Math.sqrt(f / peso);
+      pruebas.push({ cant: true, key: k, sube: dif > 0, puntos: Math.abs(dif), grande: Math.abs(dif) / sd >= 0.5 && Math.abs(dif) >= retMinAbs(k), p: relPZ(dif / se) });
+    }
+    // Dos familias, cada una con su corrección: lo que anotás (qué aparece) y
+    // cuánto (porcentajes y horas), que son preguntas distintas. Medido con
+    // 200 historiales de 245 días sin ningún cambio: con dos familias alguno
+    // aparece en 13 (5 en lo que anotás, 8 en cantidades); con una, en 6.
+    // Pensamientos positivos 0,7 desvíos más bajos en la segunda mitad se
+    // dicen en 110 de 200 con dos familias y en 88 con una. Cada familia
+    // cumple lo que promete su corrección (5 de cada 100).
+    const bh = (L) => {
+      L.sort((x, y) => x.p - y.p);
+      let kMax = -1;
+      L.forEach((t, i) => { if (t.p <= (0.05 * (i + 1)) / L.length) kMax = i; });
+      return L.slice(0, kMax + 1);
+    };
+    const pasanTodas = [...bh(pruebas.filter((t) => !t.cant)), ...bh(pruebas.filter((t) => t.cant))];
+    const cantVistas = pasanTodas.filter((t) => t.cant && t.grande);
+    const trio = cantVistas.filter((t) => RET_TRIO.includes(t.key)).sort((a, b) => b.puntos - a.puntos);
+    const cant = cantVistas.filter((t) => !RET_TRIO.includes(t.key) || t === trio[0]).map((t) => ({ k: t.key, mas: t.sube }));
+    const pasan = pasanTodas.filter((t) => !t.cant);
+    const cambiaron = new Set(pasan.map((t) => `${t.tipo}:${t.key}`));
+    const igual = t1.length >= 4 && t1.filter((k) => t2.includes(k)).length >= 4 &&
+      ![...t1, ...t2].some((k) => cambiaron.has(k));
+    const de = (f) => pasan.filter(f).map((t) => ({ key: t.key, tipo: t.tipo }));
+    const c = {
+      igual,
+      empieza: de((t) => t.a === 0),
+      deja: de((t) => t.b === 0),
+      mas: de((t) => t.a > 0 && t.b > 0 && t.sube),
+      menos: de((t) => t.a > 0 && t.b > 0 && !t.sube),
+      cant,
+    };
+    if (igual || pasan.length || cant.length) cambio = c;
+  }
+
+  const hayHabitual = (habitual.sent && habitual.sent.length) || habitual.pos || habitual.cog.length;
+  if (!hayHabitual && !semana && !junto && !cambio) return null;
+  return { habitual: hayHabitual ? habitual : null, semana, junto, cambio };
 }
 
 function calcularVocabulario(registros, fechas = null, dichas = null) {
@@ -9666,6 +10282,14 @@ function correrAnalisisPro() {
   }
   const vocabulario = calcularVocabulario(registros, fechas, dichas);
 
+  // Tu retrato: junta lo anterior en palabras.
+  let retrato = null;
+  try {
+    retrato = calcularRetrato(registros, fechas, vocabulario, relaciones);
+  } catch (e) {
+    try { console.debug("[ciclos] calcularRetrato: " + (e && e.message)); } catch {}
+  }
+
   // Aviso si el registro viene con muy poca variación
   const bajaVariacion = detectarBajaVariacion(scores, n, coherencia);
 
@@ -9690,6 +10314,7 @@ function correrAnalisisPro() {
     predictibilidad,
     hmm,
     vocabulario,
+    retrato,
     tensiones,
     diario,
     relaciones,
@@ -9994,6 +10619,62 @@ function renderRelaciones(r, P, NV) {
   return h;
 }
 
+// Tu retrato en palabras. Sin números: cada frase sale de r.retrato, que ya
+// decidió qué se puede decir.
+function renderRetrato(r, P) {
+  const R = r.retrato;
+  if (!R) return "";
+  const RT = P.ret;
+  const etiq = (key, tipo) => (tipo === "cog" ? P.vocCogLabels[key] : tipo === "mat" ? P.vocMatLabels[key] : tipo === "fue" ? P.vocFueLabels[key] : sentLoc(key)) || key;
+  const bloque = (titulo, frases) => {
+    const t = frases.filter(Boolean).join(" ");
+    return t ? `<div class="pro-item"><strong>${titulo}</strong> ${t}</div>` : "";
+  };
+  let h = "";
+  const H = R.habitual;
+  if (H) {
+    const fr = [];
+    if (H.sent && H.sent.length) {
+      const arriba = H.sent.filter((x) => ["casiTodos", "mayoria", "muchos"].includes(x.nivel)).map((x) => ({ nivel: x.nivel, nombres: x.nombres.map(sentLoc) }));
+      const de = (nivel) => { const x = H.sent.find((g) => g.nivel === nivel); return x ? x.nombres.map(sentLoc) : null; };
+      const sentTxt = [arriba.length ? RT.sentFrecuentes(arriba, H.sentParcial) : "", RT.sentMenos(de("algunos"), de("pocos"), H.resto)].filter(Boolean).join(" ");
+      if (sentTxt) fr.push((H.sentParcial ? RT.sentParcial : "") + sentTxt);
+    }
+    if (H.pos) fr.push(RT.pos[H.pos]);
+    if (H.cog && H.cog.length) fr.push(RT.cog(H.cog.map((k) => P.vocCogLabels[k] || k)));
+    h += bloque(RT.habitual, fr);
+  }
+  const S = R.semana;
+  if (S) {
+    const frasesDe = (L) => L.q.map((x) => RT.q[x.k][x.mas ? 0 : 1]).filter(Boolean);
+    const itemsDe = (L) => L.items.map((x) => etiq(x.key, x.tipo));
+    const aTxt = RT.ladoA(RT.grupoDias(S.A), frasesDe(S.lados.A), itemsDe(S.lados.A));
+    const fr = [aTxt, RT.ladoB(RT.grupoDias(S.B), frasesDe(S.lados.B), itemsDe(S.lados.B), !aTxt)];
+    if (S.medio !== null && S.medio !== undefined) fr.push(RT.medio(RT.dias[S.medio], S.medioMas ? etiq(S.medioMas.key, S.medioMas.tipo) : null));
+    if (S.posIgual) fr.push(RT.posIgual);
+    h += bloque(RT.semana, fr);
+  }
+  const J = R.junto;
+  if (J) {
+    const fr = J.grupos.map((g) => RT.juntoFrase(etiq(g.a, g.tipoA), g.partes.map((p) => ({ b: etiq(p.b, p.tipoB), como: p.como }))));
+    const POL = idioma === "en" ? [["the world", "the self"], ["the positive", "the negative"], ["expansion", "concentration"], ["attraction", "rejection"], ["activity", "rest"], ["gain", "loss"]] : POLOS_ART.es;
+    for (const x of J.reacciones) fr.push(P.rel.reaccion(x.g === "perdida" ? P.rel.perdida : P.rel.ganancia, x.polos.map((p) => POL[p.v][p.mas ? 0 : 1])));
+    h += bloque(RT.junto, fr);
+  }
+  const C = R.cambio;
+  if (C) {
+    const n = (l) => l.map((x) => etiq(x.key, x.tipo));
+    const fr = [C.igual ? RT.igual : ""];
+    if (C.empieza.length) fr.push(RT.empieza(n(C.empieza)));
+    if (C.deja.length) fr.push(RT.deja(n(C.deja)));
+    if (C.mas.length) fr.push(RT.mas(n(C.mas)));
+    if (C.menos.length) fr.push(RT.menos(n(C.menos)));
+    if (C.cant && C.cant.length) fr.push(RT.cant(C.cant));
+    h += bloque(RT.cambio, fr);
+  }
+  return h ? `<div class="pro-section"><div class="pro-title">${P.secRetrato}</div>${h}</div>` : "";
+}
+
 function mostrarResultadosPro(r) {
   const el = document.getElementById("pro-output");
   if (!el) return;
@@ -10295,35 +10976,6 @@ function mostrarResultadosPro(r) {
     const a = r.precursoresAvance;
     html += `<div class="pro-section"><div class="pro-title">${P.secPrecursores}</div>`;
     html += `<div class="pro-item"><span class="pro-lag-tag">${P.precAvance(a.episodios, P.precObjetivos[a.id])}</span></div>`;
-    html += "</div>";
-  }
-
-  // ── Predictibilidad: reloj vs clima ──
-  if (r.predictibilidad) {
-    html += `<div class="pro-section"><div class="pro-title">${P.secPredictibilidad}</div>`;
-    html += intro(P.introPredictibilidad);
-    // Las que no se pudieron medir van al final, sin barra ni porcentaje.
-    const orden = [...r.predictibilidad].sort(
-      (a, b) => (b.indice ?? -1) - (a.indice ?? -1),
-    );
-    for (const p of orden) {
-      const nombreVar = p.v !== undefined ? NV[p.v] : p.variable;
-      if (p.sinEvidencia || p.indice === null || p.indice === undefined) {
-        // Ninguna ventana tenía observaciones en el horizonte evaluado.
-        html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><em>${P.predSinEvidencia}</em></div>`;
-        continue;
-      }
-      const llenos = Math.round(p.indice * 20);
-      const barra = "█".repeat(llenos) + "░".repeat(20 - llenos);
-      const etiq = p.etiquetaKey ? P.predEtiquetas[p.etiquetaKey] : p.etiqueta;
-      // Con 0% la barra mentía: decía "cero predictibilidad" cuando lo que
-      // pasa es que adivinar el día no le gana a suponer lo de siempre.
-      const marca = p.sinVentaja
-        ? `<em>${P.predSinVentaja}</em>`
-        : `${(p.indice * 100).toFixed(0)}% · <em>${etiq}</em>`;
-      html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><span style="font-family:monospace;letter-spacing:-1px">${barra}</span> ${marca}</div>`;
-    }
-    if (orden.some((p) => p.sinVentaja)) html += intro(P.predSinVentajaNota);
     html += "</div>";
   }
 
@@ -10679,6 +11331,40 @@ function mostrarResultadosPro(r) {
     }
     html += "</div>";
   }
+
+  // Al final: la predictibilidad, y el retrato, que es la conclusión de
+  // todo lo anterior.
+  // ── Predictibilidad: reloj vs clima ──
+  if (r.predictibilidad) {
+    html += `<div class="pro-section"><div class="pro-title">${P.secPredictibilidad}</div>`;
+    html += intro(P.introPredictibilidad);
+    // Las que no se pudieron medir van al final, sin barra ni porcentaje.
+    const orden = [...r.predictibilidad].sort(
+      (a, b) => (b.indice ?? -1) - (a.indice ?? -1),
+    );
+    for (const p of orden) {
+      const nombreVar = p.v !== undefined ? NV[p.v] : p.variable;
+      if (p.sinEvidencia || p.indice === null || p.indice === undefined) {
+        // Ninguna ventana tenía observaciones en el horizonte evaluado.
+        html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><em>${P.predSinEvidencia}</em></div>`;
+        continue;
+      }
+      const llenos = Math.round(p.indice * 20);
+      const barra = "█".repeat(llenos) + "░".repeat(20 - llenos);
+      const etiq = p.etiquetaKey ? P.predEtiquetas[p.etiquetaKey] : p.etiqueta;
+      // Con 0% la barra mentía: decía "cero predictibilidad" cuando lo que
+      // pasa es que adivinar el día no le gana a suponer lo de siempre.
+      const marca = p.sinVentaja
+        ? `<em>${P.predSinVentaja}</em>`
+        : `${(p.indice * 100).toFixed(0)}% · <em>${etiq}</em>`;
+      html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><span style="font-family:monospace;letter-spacing:-1px">${barra}</span> ${marca}</div>`;
+    }
+    if (orden.some((p) => p.sinVentaja)) html += intro(P.predSinVentajaNota);
+    html += "</div>";
+  }
+
+  const ret = renderRetrato(r, P);
+  if (ret) html += ret;
 
   el.innerHTML = html;
 }
@@ -11153,6 +11839,34 @@ function exportarJSON() {
   URL.revokeObjectURL(a.href);
   try { localStorage.setItem(EXPORT_KEY, new Date().toISOString()); } catch (e) { /* sin espacio */ }
   renderRecordatorioExport();
+  return true;
+}
+
+// Empezar de nuevo: borra todo lo de esta persona en este navegador (sus
+// registros, la ubicación, la fecha del último respaldo, el análisis
+// guardado y que ya vio la bienvenida), para que otra persona empiece su
+// propia historia en la misma computadora. El idioma se deja. Primero ofrece
+// exportar una copia; después pide escribir una palabra, para que no se
+// borre todo por tocar un botón sin querer.
+function empezarDeNuevo() {
+  const t = T[idioma];
+  let n = 0;
+  try { n = JSON.parse(localStorage.getItem("ciclos") || "[]").length; } catch (e) { n = 0; }
+  if (!n) {
+    alert(t.reinicioNada);
+    return false;
+  }
+  if (confirm(t.reinicioExportar(n))) exportarJSON();
+  const r = prompt(t.reinicioConfirmar(n), "");
+  if (r === null || r.trim().toLowerCase() !== t.reinicioPalabra) {
+    alert(t.reinicioNoBorrado);
+    return false;
+  }
+  for (const k of ["ciclos", BIENV_KEY, EXPORT_KEY, GEO_KEY, PRO_CACHE_KEY]) {
+    try { localStorage.removeItem(k); } catch (e) { /* nada que hacer */ }
+  }
+  location.reload();
+  return true;
 }
 
 function exportarCSV() {
