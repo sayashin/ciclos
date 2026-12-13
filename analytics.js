@@ -119,9 +119,10 @@ const T = {
     btnEmpezarDeNuevo: "↺ empezar de nuevo",
     reinicioNada: "No hay nada guardado: ya podés empezar.",
     reinicioExportar: (n) => `Antes de empezar de nuevo, ¿querés exportar una copia de tus ${n} registros?\n\nAceptar = exportar · Cancelar = seguir sin copia`,
-    reinicioConfirmar: (n) => `Esto borra de este navegador tus ${n} registros, y no se puede deshacer.\n\nPara confirmar, escribí: borrar`,
+    reinicioConfirmar: (n, conCopia) => `${conCopia ? "Antes de seguir, fijate que la copia se haya guardado.\n\n" : ""}Esto borra de este navegador tus ${n} registros, y no se puede deshacer.\n\nPara confirmar, escribí: borrar`,
     reinicioPalabra: "borrar",
     reinicioNoBorrado: "No se borró nada.",
+    reinicioFallo: "No se pudo borrar todo. Borrá los datos de este sitio desde la configuración del navegador.",
     sinRegistrar: " sin registrar",
     tocarParaBorrar: "tocá el número para dejarlo sin registrar",
     labelVosMismo: "en ti mismo",
@@ -413,9 +414,10 @@ const T = {
     btnEmpezarDeNuevo: "↺ start over",
     reinicioNada: "Nothing is saved: you can start right away.",
     reinicioExportar: (n) => `Before starting over, do you want to export a copy of your ${n} records?\n\nOK = export · Cancel = continue without a copy`,
-    reinicioConfirmar: (n) => `This deletes your ${n} records from this browser, and it can't be undone.\n\nTo confirm, type: delete`,
+    reinicioConfirmar: (n, conCopia) => `${conCopia ? "Before going on, check that the copy was saved.\n\n" : ""}This deletes your ${n} records from this browser, and it can't be undone.\n\nTo confirm, type: delete`,
     reinicioPalabra: "delete",
     reinicioNoBorrado: "Nothing was deleted.",
+    reinicioFallo: "Not everything could be deleted. Clear this site's data from your browser settings.",
     sinRegistrar: " not logged",
     tocarParaBorrar: "tap the number to leave it unlogged",
     labelVosMismo: "in yourself",
@@ -4557,7 +4559,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "149"; // v149: botón "empezar de nuevo"
+const PRO_CACHE_VERSION = "155"; // v155: movimientos recientes (nivel y variabilidad) y empezar de nuevo, auditoría 28
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5314,9 +5316,14 @@ const TPRO = {
     secHoy: "estado de hoy",
     secMovimientos: "movimientos recientes",
     introMovimientos: "Qué se movió en tus últimos días. Una línea por variable, con todo lo que el análisis detectó sobre ella.",
+    movNinguno: "En tus últimos días no se detectaron cambios.",
     movTendencia: (dir, dias, delta) => `viene ${dir} (${dias} ${dias === 1 ? "día" : "días"}, ${delta} pts)`,
     movNivelCambio: (dir, cuando) => `cambió de nivel ${cuando} (${dir})`,
-    movVarCambio: (ratio, cuando) => `su variabilidad cambió ${ratio}× ${cuando}`,
+    movVarCambio: (ratio, dias, cero) => {
+      const cuando = dias <= 7 ? "en la última semana" : "en las últimas dos semanas";
+      return cero === "despues" ? `dejó de variar ${cuando}` : cero === "antes" ? `empezó a variar ${cuando}`
+        : `su variabilidad ${ratio >= 1 ? "subió" : "bajó"} ${(ratio >= 1 ? ratio : 1 / ratio).toFixed(1).replace(".", ",")}× ${cuando}`;
+    },
     movNivelActual: (desvio) => `está ${desvio} que lo normal en vos`,
     movReversion: (dias, desde, hasta) => `pero en los últimos ${dias} días se da vuelta: de ${desde} a ${hasta}`,
     movReciente: (dir, dias, desde, hasta) => `viene ${dir} hace ${dias} días: de ${desde} a ${hasta}`,
@@ -5591,7 +5598,7 @@ const TPRO = {
     vocMatLabels: {
       mGanancia: "ganancia", mPerdida: "pérdida", mSaludPlus: "salud +",
       mSaludMinus: "salud −", mCreacion: "creación", mCierre: "cierre",
-      mSanacion: "sanación", mDano: "daño", mSurgir: "surgir",
+      mSanacion: "ayudaste o mejoraste algo", mDano: "daño", mSurgir: "surgir",
       mTerminar: "terminar", mNuevo: "nuevo", mTerminado: "terminado",
       mEsforzado: "esfuerzo", mInercia: "inercia", mRelajado: "relajación",
     },
@@ -5669,10 +5676,11 @@ const TPRO = {
         const y = TPRO.es.ret.y, partes = [];
         if (algunos) partes.push(`${y(algunos)} ${algunos.length > 1 ? "aparecen" : "aparece"} algunos días`);
         if (pocos) partes.push(partes.length ? `${y(pocos)} pocos` : `${y(pocos)} ${pocos.length > 1 ? "aparecen" : "aparece"} pocos días`);
-        const r = resto === "casiNunca" ? "casi nunca o nunca" : "nunca";
-        if (!partes.length) return resto ? `El resto, ${r}.` : "";
+        // "No aparece" habla de lo anotado; "nunca" afirmaba lo que no se sabe.
+        const r = resto === "casiNunca" ? "aparece muy poco o no aparece" : "no aparece";
+        if (!partes.length) return resto ? `El resto ${r}.` : "";
         const t = partes.join(", y ");
-        return `${t[0].toUpperCase()}${t.slice(1)}${resto ? `; el resto, ${r}` : ""}.`;
+        return `${t[0].toUpperCase()}${t.slice(1)}${resto ? `; el resto ${r}` : ""}.`;
       },
       pos: { mayor: "Lo que pensás es mayormente positivo.", parejo: "Lo que pensás es tan positivo como negativo.", menor: "Lo que pensás es mayormente negativo." },
       cog: (l) => (l.length === 1 ? `De tus pensamientos, lo que más anotás es ${l[0]}.` : `De tus pensamientos, lo que más anotás es ${l[0]}; después, ${TPRO.es.ret.y(l.slice(1))}.`),
@@ -5785,9 +5793,14 @@ const TPRO = {
     secHoy: "today's state",
     secMovimientos: "recent movements",
     introMovimientos: "What moved in your last few days. One line per variable, with everything the analysis found about it.",
+    movNinguno: "No changes were detected in your recent days.",
     movTendencia: (dir, dias, delta) => `has been ${dir} (${dias} ${dias === 1 ? "day" : "days"}, ${delta} pts)`,
     movNivelCambio: (dir, cuando) => `shifted level ${cuando} (${dir})`,
-    movVarCambio: (ratio, cuando) => `its variability changed ${ratio}× ${cuando}`,
+    movVarCambio: (ratio, dias, cero) => {
+      const cuando = dias <= 7 ? "in the last week" : "in the last two weeks";
+      return cero === "despues" ? `stopped varying ${cuando}` : cero === "antes" ? `started to vary ${cuando}`
+        : `its variability ${ratio >= 1 ? "rose" : "fell"} ${(ratio >= 1 ? ratio : 1 / ratio).toFixed(1)}× ${cuando}`;
+    },
     movNivelActual: (desvio) => `is ${desvio} than what's normal for you`,
     movReversion: (dias, desde, hasta) => `but over the last ${dias} days it turns around: from ${desde} to ${hasta}`,
     movReciente: (dir, dias, desde, hasta) => `has been ${dir} for ${dias} days: from ${desde} to ${hasta}`,
@@ -6043,7 +6056,7 @@ const TPRO = {
     vocMatLabels: {
       mGanancia: "gain", mPerdida: "loss", mSaludPlus: "health +",
       mSaludMinus: "health −", mCreacion: "creation", mCierre: "completion",
-      mSanacion: "healing", mDano: "harm", mSurgir: "emergence",
+      mSanacion: "you helped or improved something", mDano: "harm", mSurgir: "emergence",
       mTerminar: "ending", mNuevo: "new", mTerminado: "finished",
       mEsforzado: "effort", mInercia: "inertia", mRelajado: "relaxation",
     },
@@ -6109,10 +6122,10 @@ const TPRO = {
         const y = TPRO.en.ret.y, partes = [];
         if (algunos) partes.push(`${y(algunos)} ${algunos.length > 1 ? "show" : "shows"} up on some days`);
         if (pocos) partes.push(partes.length ? `${y(pocos)} on few` : `${y(pocos)} ${pocos.length > 1 ? "show" : "shows"} up on few days`);
-        const r = resto === "casiNunca" ? "hardly ever or never" : "never";
-        if (!partes.length) return resto ? `The rest, ${r}.` : "";
+        const r = resto === "casiNunca" ? "barely shows up or doesn't show up" : "doesn't show up";
+        if (!partes.length) return resto ? `The rest ${r}.` : "";
         const t = partes.join(", and ");
-        return `${t[0].toUpperCase()}${t.slice(1)}${resto ? `; the rest, ${r}` : ""}.`;
+        return `${t[0].toUpperCase()}${t.slice(1)}${resto ? `; the rest ${r}` : ""}.`;
       },
       pos: { mayor: "What you think is mostly positive.", parejo: "What you think is as positive as it is negative.", menor: "What you think is mostly negative." },
       cog: (l) => (l.length === 1 ? `Of your thoughts, what you log most is ${l[0]}.` : `Of your thoughts, what you log most is ${l[0]}; then, ${TPRO.en.ret.y(l.slice(1))}.`),
@@ -6247,30 +6260,229 @@ function locEstado(def) {
 }
 
 
+// ── Cambios recientes de nivel o de variabilidad ──
+// Mira si en las últimas dos semanas una variable cambió de nivel, o si pasó
+// a variar más o menos.
+//  - Lo de siempre se mide antes de las últimas dos semanas: el promedio de
+//    cada día de la semana, el desvío y las rachas. Si se midieran con todo,
+//    el cambio que se busca entraría en su propia referencia.
+//  - El desvío tiene un piso en puntos: una variable que nunca se movió y de
+//    pronto se mueve también cambió, y una diferencia de milésimas no es un
+//    cambio aunque el historial sea casi constante. Por eso, además de los
+//    mínimos relativos, hay mínimos en puntos.
+//  - El margen de error es uno solo para toda la sección (1 en 20), repartido
+//    entre las 6 variables, las dos cosas que se miran y los días candidatos.
+//    Y cuenta con cuántos días sueltos equivale el historial: con poco
+//    historial, o con días muy parecidos entre sí, lo de siempre se conoce
+//    peor y hace falta un cambio más grande.
+//  - Nivel: lo que vino después del día candidato (5 días anotados o más)
+//    contra las 4 semanas anteriores, contando las rachas según el largo de
+//    cada tramo. El desvío es el de siempre, o el de esos mismos días si es
+//    mayor. Los últimos 3 días tienen que seguir en el nivel nuevo, y la
+//    semana anterior al día candidato no tiene que estar ya en él. Entre los
+//    días que pasan, se elige el de mayor diferencia en desvíos, no el de
+//    menor p: con cambios grandes la p se vuelve cero para todos y ganaba el
+//    primero.
+//  - Variabilidad: cuánto varía un tramo alrededor de su nivel, dejando que
+//    el nivel cambie hasta dos veces (si no, un cambio de nivel, unos días
+//    en otro nivel o un día raro se leían como más variabilidad). Lo
+//    esperable sale del propio historial: la misma cuenta en todos los
+//    tramos anteriores del mismo largo. Así no hace falta suponer cómo se
+//    reparten los valores ni cuánto se parecen los días seguidos. Tiene que
+//    haber cambiado también respecto de las 4 semanas anteriores, al doble o
+//    a la mitad, en las dos mitades, y no venir ya de la semana anterior. Se
+//    dice el período (la última semana o las últimas dos), no el día.
+// Medido con 1.000 historiales de 150 días por caso (6 variables, rutina
+// semanal, 1 de cada 10 días sin anotar; un desvío son 20 puntos), con días
+// sueltos, con días algo parecidos y con días muy parecidos entre sí
+// (memoria 0 / 0,5 / 0,85). Sin ningún cambio, algo aparece en 3 / 5 / 0 (con
+// la versión anterior, y 200 historiales: 11 / 7 / 5); con 60 días de
+// historial, en 1 / 9 / 28. Un cambio de nivel de hace 10 días que se
+// mantiene se dice en 83 / 22 / 2 si es de 1 desvío, en 711 / 205 / 19 si es
+// de 2 y en 981 / 642 / 130 si es de 3 (con días muy parecidos casi no se
+// puede distinguir de una racha), y el día queda a 2 o menos del verdadero
+// en 19 de cada 20. Cuando solo cambia el nivel, la variabilidad se dice en
+// 1 / 0 / 0 (antes, con días sueltos, en 1 de cada 20). Una variabilidad que
+// hace 11 días pasó al doble se dice en 216 / 192 / 203; al triple, en 716 /
+// 725 / 805; si desapareció, en 898 / 949 / 957.
+// Lo que todavía confunde, de cada 1.000 con días sueltos: una variabilidad
+// que cambió hace 25 días se dice como reciente en 99; un cambio de nivel
+// de 4 desvíos de hace 18 días, como de hace 13, en 45; uno que duró 8 días
+// y volvió hace 3, en 45; un solo día muy raro, como más variabilidad, en 16.
+const CAMBIO_DESPUES_MIN = 5; // días anotados después del cambio, para el nivel
+const CAMBIO_VAR_MIN = 6; // ídem, para la variabilidad
+const CAMBIO_ANTES = 28;
+const CAMBIO_PISO_SD = 2; // puntos: por debajo, la variable no se mueve
+const CAMBIO_MIN_NIVEL = 10; // puntos, como "está más alto que lo normal"
+const CAMBIO_MIN_VAR = 5; // puntos de desvío
+const CAMBIO_MIN_TRAMOS = 6; // tramos anteriores para saber qué es lo esperable
+// Margen de toda la sección: 1 en 20, repartido entre las 6 variables y las
+// dos cosas que se miran en cada una (nivel y variabilidad).
+const CAMBIO_ALFA = 0.05 / 12;
+
+// Variabilidad de un tramo alrededor de su nivel, dejando que el nivel
+// cambie hasta dos veces: la menor suma de cuadrados entre todas las maneras
+// de partirlo en tres pedazos seguidos. Así no cuentan como variabilidad un
+// cambio de nivel a mitad del tramo, ni unos días en otro nivel que después
+// vuelven, ni un solo día raro (un pedazo de un día).
+function cambioVarTramo(y) {
+  const n = y.length;
+  if (n < 5) return null;
+  const s1 = [0], s2 = [0];
+  for (const x of y) { s1.push(s1[s1.length - 1] + x); s2.push(s2[s2.length - 1] + x * x); }
+  const sc = (a, b) => (b > a ? Math.max(0, s2[b] - s2[a] - (s1[b] - s1[a]) ** 2 / (b - a)) : 0);
+  let mejor = Infinity;
+  for (let i = 0; i <= n; i++) for (let j = i; j <= n; j++) mejor = Math.min(mejor, sc(0, i) + sc(i, j) + sc(j, n));
+  return mejor / (n - 3);
+}
+// Parte una lista en tramos seguidos de k valores, desde el final.
+function cambioTramos(y, k) {
+  const out = [];
+  for (let fin = y.length; fin - k >= 0; fin -= k) out.push(y.slice(fin - k, fin));
+  return out;
+}
+
+// Lo de siempre de una variable, medido solo con los días anteriores a
+// `corte`: el promedio de cada día de la semana, el desvío (con su piso) y
+// cuánto se parecen los días seguidos. Devuelve también cuánto se aparta
+// cada día, incluidos los recientes, del promedio de su día de la semana.
+function cambioReferencia(cal, d0, corte) {
+  const dowC = cal.map((_, t) => (d0 + t) % 7);
+  const porDia = [0, 1, 2, 3, 4, 5, 6].map((w) => cal.filter((x, t) => t < corte && Number.isFinite(x) && dowC[t] === w));
+  if (porDia.some((d) => d.length < 3)) return null;
+  const mw = porDia.map(relMedia);
+  const res = cal.map((x, t) => (Number.isFinite(x) ? x - mw[dowC[t]] : null));
+  const pre = res.slice(0, corte), pf = pre.filter(Number.isFinite);
+  let sc0 = 0;
+  for (const x of pf) sc0 += x * x; // ya están centrados por día de la semana
+  const sd = Math.max(Math.sqrt(sc0 / Math.max(1, pf.length - 7)), CAMBIO_PISO_SD);
+  // Rachas: cuánto se parecen los días seguidos, hasta donde deja de notarse.
+  const ac = [];
+  for (let L = 1; L <= 14 && sc0 > 1e-12; L++) {
+    let c = 0, k = 0;
+    for (let t = L; t < pre.length; t++) if (Number.isFinite(pre[t]) && Number.isFinite(pre[t - L])) { c += pre[t] * pre[t - L]; k++; }
+    const r = k ? (c / k) / (sc0 / pf.length) : 0;
+    if (!(r > 0)) break;
+    ac.push(Math.min(r, 0.99));
+  }
+  // Cuánto más incierto es el promedio de n días seguidos que el de n días sueltos.
+  const racha = (n) => { let s = 0; for (let k = 1; k < n && k <= ac.length; k++) s += (1 - k / n) * ac[k - 1]; return 1 + 2 * s; };
+  // Con cuántos días sueltos equivale lo medido: el desvío sale de ahí, y con
+  // poco historial o días muy parecidos entre sí se conoce peor.
+  const gl = Math.max(1, (pf.length - 7) / (1 + 2 * ac.reduce((s, r) => s + r, 0)));
+  return { mw, res, sd, ac, racha, gl };
+}
+
+function cambiosRecientes(scores, fechas) {
+  const out = [];
+  if (!fechas || !fechas.length) return out;
+  const d0 = new Date(fechas[0]).getDay();
+  for (let v = 0; v < 6; v++) {
+    const cal = serieCalendario(scores[v], fechas);
+    const N = cal.length;
+    if (N < CAMBIO_ANTES + 14) continue;
+    const corte = N - 14; // lo de siempre se mide antes de este día
+    const R = cambioReferencia(cal, d0, corte);
+    if (!R) continue;
+    const { res, sd, racha, gl } = R;
+
+    const candidatos = [];
+    for (let c = corte; c <= N - CAMBIO_DESPUES_MIN; c++) if (c > 0) candidatos.push(c);
+
+    // ── Nivel ──
+    const alfa = CAMBIO_ALFA / candidatos.length;
+    let mejorNivel = null;
+    for (const c of candidatos) {
+      const desp = res.slice(c).filter(Number.isFinite), antes = res.slice(Math.max(0, c - CAMBIO_ANTES), c).filter(Number.isFinite);
+      if (desp.length < CAMBIO_DESPUES_MIN || antes.length < 14) continue;
+      const mA = relMedia(antes), dif = relMedia(desp) - mA, s = Math.sign(dif);
+      // La diferencia de un grupo de días con las 4 semanas anteriores, en
+      // desvíos de su propio margen (las rachas cuentan según el largo). El
+      // desvío es el de siempre, o el de estos mismos días si es mayor: con
+      // más ruido cualquier semana parece otro nivel; si lo de después no es
+      // parejo, el cambio no empezó ese día; y si en las semanas de antes
+      // hubo unos días muy bajos, volver a lo de siempre no es subir.
+      const sdL = Math.max(sd, relDesvio(desp), relDesvio(antes));
+      const enDesvios = (a) => (relMedia(a) - mA) / (sdL * Math.sqrt(racha(a.length) / a.length + racha(antes.length) / antes.length));
+      const z = enDesvios(desp);
+      if (Math.abs(dif) < Math.max(0.5 * sd, CAMBIO_MIN_NIVEL) || !(relPT(z, gl) < alfa)) continue;
+      // Los últimos 3 días siguen en el nivel nuevo, también por sí solos: un
+      // cambio que ya volvió no es un cambio de nivel.
+      const ultimos = desp.slice(-3);
+      if ((relMedia(ultimos) - mA) * s < 0.5 * Math.abs(dif) || enDesvios(ultimos) * s < 2) continue;
+      // Ya venía de antes: la semana anterior al día candidato ya estaba, al
+      // menos en un tercio, en el nivel nuevo. Entonces el cambio es más viejo
+      // que ese día (y si es el primer día que se mira, más viejo que estas
+      // dos semanas).
+      const previa = res.slice(Math.max(0, c - 7), c).filter(Number.isFinite), vieja = res.slice(Math.max(0, c - CAMBIO_ANTES), Math.max(0, c - 7)).filter(Number.isFinite);
+      if (previa.length >= 3 && vieja.length >= 7 && (relMedia(previa) - relMedia(vieja)) * s >= Math.abs(dif) / 3) continue;
+      if (!mejorNivel || Math.abs(z) > Math.abs(mejorNivel.z)) mejorNivel = { c, z, dir: s > 0 ? "+" : "-" };
+    }
+    if (mejorNivel) out.push({ k: "cpMedia", v, dir: mejorNivel.dir, d: N - 1 - mejorNivel.c });
+
+    // ── Variabilidad ──
+    // Con los valores tal cual, no con lo que se apartan de su día de la
+    // semana: si una variable con rutina semanal se queda quieta, lo que se
+    // aparta de la rutina sigue variando, y lo que la persona ve es que dejó
+    // de variar. La rutina entra igual en lo esperable, porque sale de tramos
+    // del mismo largo.
+    const cubo = (tramos) => tramos.map((y) => Math.cbrt(cambioVarTramo(y)));
+    const previos = cal.slice(0, corte).filter(Number.isFinite);
+    const semanas = cubo(cambioTramos(previos, 6)), semanaTipica = semanas.length >= CAMBIO_MIN_TRAMOS ? relMedia(semanas) ** 1.5 : null;
+    const variab = (c) => {
+      const desp = cal.slice(c).filter(Number.isFinite), antes = cal.slice(Math.max(0, c - CAMBIO_ANTES), c).filter(Number.isFinite);
+      const nD = desp.length;
+      if (nD < CAMBIO_VAR_MIN || antes.length < Math.max(14, nD)) return null;
+      const ref = cubo(cambioTramos(previos, nD)); // lo esperable: todos los tramos anteriores del mismo largo
+      if (ref.length < CAMBIO_MIN_TRAMOS) return null;
+      const tD = Math.cbrt(cambioVarTramo(desp)), mT = relMedia(ref);
+      // La dispersión entre tramos no puede ser menor que la que habría con días sueltos.
+      const sT = Math.max(relDesvio(ref), Math.sqrt(2 / (nD - 3)) / 3 * Math.max(mT, Math.cbrt(CAMBIO_PISO_SD ** 2)));
+      const t = (tD - mT) / (sT * Math.sqrt(1 + 1 / ref.length));
+      return { desp, antes, nD, t, p: relPT(t, ref.length - 1), sdD: tD ** 1.5 };
+    };
+    // Primero, si hubo un cambio: la última semana y las últimas dos, las dos
+    // únicas pruebas. Después, desde cuándo: el día que mejor lo muestra entre
+    // los que cumplen todo lo demás. De ese día se dice solo si cae en la
+    // última semana o en las últimas dos: con tan pocos días, el día exacto
+    // desde el que algo varía distinto no se puede saber (medido: quedaba a
+    // más de 2 días del verdadero en 1 de cada 4).
+    const puertas = [N - 14, N - 7].map(variab).filter((x) => x && x.p < CAMBIO_ALFA / 2);
+    if (!puertas.length) continue;
+    const s = Math.sign(puertas.reduce((m, x) => (x.p < m.p ? x : m)).t);
+    let mejorVar = null;
+    for (let c = corte; c <= N - CAMBIO_VAR_MIN; c++) {
+      const x = variab(c);
+      if (!x || Math.sign(x.t) !== s) continue;
+      const sdA = relMedia(cubo(cambioTramos(x.antes, x.nD))) ** 1.5;
+      const ratio = Math.max(x.sdD, CAMBIO_PISO_SD) / Math.max(sdA, CAMBIO_PISO_SD);
+      if (!(ratio >= 2 || ratio <= 0.5) || Math.abs(x.sdD - sdA) < CAMBIO_MIN_VAR || Math.sign(x.sdD - sdA) !== s) continue;
+      // Las dos mitades, contra tramos de ese mismo largo de las 4 semanas anteriores.
+      const hv = x.nD >> 1, medio = Math.sqrt(ratio);
+      const sdAh = Math.max(Math.sqrt(relMedia(cambioTramos(x.antes, hv).map((y) => relDesvio(y) ** 2))), CAMBIO_PISO_SD);
+      const mitad = (y) => { const q = Math.max(relDesvio(y), CAMBIO_PISO_SD) / sdAh; return ratio > 1 ? q >= medio : q <= medio; };
+      if (!mitad(x.desp.slice(0, hv)) || !mitad(x.desp.slice(x.nD - hv))) continue;
+      // Ya venía de antes: la semana anterior al día candidato ya variaba así
+      // (contra lo que varía una semana cualquiera).
+      const previa = cal.slice(Math.max(0, c - 7), c).filter(Number.isFinite);
+      if (previa.length >= 5 && semanaTipica !== null) {
+        const q = Math.max(Math.sqrt(cambioVarTramo(previa)), CAMBIO_PISO_SD) / Math.max(semanaTipica, CAMBIO_PISO_SD);
+        if (ratio > 1 ? q >= medio : q <= medio) continue;
+      }
+      if (!mejorVar || x.p < mejorVar.p || (x.p === mejorVar.p && Math.abs(x.t) > Math.abs(mejorVar.t)))
+        mejorVar = { p: x.p, t: x.t, dias: N - c <= 7 ? 7 : 14, ratio: +ratio.toFixed(2), cero: x.sdD < CAMBIO_PISO_SD ? "despues" : sdA < CAMBIO_PISO_SD ? "antes" : null };
+    }
+    if (mejorVar) out.push({ k: "cpVar", v, dias: mejorVar.dias, ratio: mejorVar.ratio, cero: mejorVar.cero });
+  }
+  return out;
+}
+
 function generarPlantillas(scores, fechas, changepoints6, crossCorrs, coherencia) {
   const textos = [];
-  const hoy = fechas[fechas.length - 1];
   const n = fechas.length;
 
-  // 1. Changepoints recientes (últimos 14 días)
-  for (let v = 0; v < 6; v++) {
-    const cps = changepoints6[v] || [];
-    const recientes = cps.filter((cp) => cp.idx >= n - 14);
-    for (const cp of recientes) {
-      const diasAtras = n - 1 - cp.idx;
-      const cuando =
-        diasAtras === 0
-          ? "hoy"
-          : diasAtras === 1
-            ? "hace 1 día"
-            : `hace ${diasAtras} días`;
-      if (cp.tipo === "media") {
-        textos.push({ k: "cpMedia", v, dir: cp.dir, d: diasAtras });
-      } else {
-        textos.push({ k: "cpVar", v, ratio: cp.ratio, d: diasAtras });
-      }
-    }
-  }
+  // 1. Cambios recientes de nivel o de variabilidad (últimos 14 días)
+  if (n >= 45) textos.push(...cambiosRecientes(scores, fechas));
 
   // 2. Lags fuertes
   // Lags — se muestran en "relaciones entre variables", no aquí
@@ -7168,14 +7380,22 @@ const VOCAB_TOTAL = {
 // Y se dice como parte del total: 35 positivo y 15 negativo es lo mismo que
 // 70 y 30. Antes se usaba el número tal cual, y bajar los dos a la mitad se
 // leía como "lo que pensás es más negativo". Hay días cuyo total no da 100.
+// Un casillero vacío se guarda como 0, igual que un 0 puesto a propósito.
+// Si el total no da 100 y alguna parte está en 0 (o falta), puede ser un
+// casillero que quedó vacío: ese día no se usa. Con 70 positivo y negativo
+// vacío se leía "100% positivo".
 function pctConDato(r, k) {
   const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
   const partes = VOCAB_TOTAL[k];
   if (!partes) return num(r[k]);
-  let total = 0;
-  for (const parte of partes) total += num(r[parte]) || 0;
-  const v = num(r[k]);
-  return total > 0 && v !== null ? (100 * v) / total : null;
+  let total = 0, hayCero = false;
+  for (const parte of partes) {
+    const x = num(r[parte]);
+    if (!(x > 0)) hayCero = true;
+    total += x || 0;
+  }
+  if (!(total > 0) || (hayCero && Math.abs(total - 100) > 0.5)) return null;
+  return (100 * num(r[k]) || 0) / total;
 }
 // "a, b y c" — y "e" delante de i- o hi- ("contemplativo e ideas de
 // inferioridad"), salvo diptongo ("y hielo").
@@ -7195,7 +7415,7 @@ const VOCAB_LABELS_COG = {
 const VOCAB_LABELS_MAT = {
   mGanancia: "ganancia", mPerdida: "pérdida", mSaludPlus: "salud +",
   mSaludMinus: "salud −", mCreacion: "creación", mCierre: "cierre",
-  mSanacion: "sanación", mDano: "daño", mSurgir: "surgir",
+  mSanacion: "ayudaste o mejoraste algo", mDano: "daño", mSurgir: "surgir",
   mTerminar: "terminar", mNuevo: "nuevo", mTerminado: "terminado",
   mEsforzado: "esfuerzo", mInercia: "inercia", mRelajado: "relajación",
 };
@@ -8340,6 +8560,9 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
   // historiales de 245 días sin rutina: "tu semana" aparece en 1 (antes de
   // buscar en lo anotado, en ninguno); Gozo en 3 de cada 4 fines de semana
   // contra 1 de cada 10 días de semana, sin otra rutina, se dice en los 200.
+  // Con la v152 (lado y tamaño de lo probado): Gozo en 1 de cada 2 días del
+  // fin de semana contra 1 de cada 5 de semana se dice en 123 de 200; con 3
+  // de cada 10 días sin sentimientos y sin rutina, aparece algo en 3 de 200.
   let semana = null;
   const nSemanas = Math.round((new Date(fechas[n - 1]) - new Date(fechas[0])) / (7 * 864e5));
   if (nSemanas >= RET_SEMANA_MIN_SEMANAS) {
@@ -8418,11 +8641,15 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
           if (!porSem.has(s)) porSem.set(s, [[], []]);
           porSem.get(s)[g].push(v);
         });
-        const dif = [];
-        for (const [a, b] of porSem.values()) if (a.length && b.length) dif.push(relMedia(a) - relMedia(b));
+        const dif = [], ma = [], mb = [];
+        for (const [a, b] of porSem.values()) {
+          if (!a.length || !b.length) continue;
+          ma.push(relMedia(a)); mb.push(relMedia(b)); dif.push(ma[ma.length - 1] - mb[mb.length - 1]);
+        }
         if (dif.length < RET_SEMANA_MIN_SEMANAS) return null;
         const m = relMedia(dif), sd = relDesvio(dif);
-        return { m, p: sd > 0 ? relPZ(m / (sd / Math.sqrt(dif.length))) : (m !== 0 ? 0 : 1) };
+        // ma, mb: cada grupo en las semanas que tienen de los dos.
+        return { m, ma: relMedia(ma), mb: relMedia(mb), p: sd > 0 ? relPZ(m / (sd / Math.sqrt(dif.length))) : (m !== 0 ? 0 : 1) };
       };
       const lado = { A: { q: [], items: [] }, B: { q: [], items: [] } };
       const qVistas = [];
@@ -8439,12 +8666,20 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
         if (RET_DOS_POLOS.includes(x.k)) { lado.A.q.push({ k: x.k, mas: masA }); lado.B.q.push({ k: x.k, mas: !masA }); }
         else lado[masA ? "A" : "B"].q.push({ k: x.k, mas: true });
       }
+      // Lo que se anota por días: el lado y el tamaño salen de lo que se
+      // prueba (las semanas que tienen días de los dos grupos), y además
+      // todos los días juntos tienen que ir para el mismo lado. Si no, con
+      // los días sin dato repartidos distinto, podía decir "de lunes a
+      // viernes anotás más seguido Gozo" cuando en las semanas comparables
+      // era al revés.
       for (const it of items) {
         const fa = frecEn(it, A), fb = frecEn(it, B);
-        if (fa === null || fb === null || Math.abs(fa - fb) < 0.3 || Math.max(fa, fb) < 2 * Math.min(fa, fb)) continue;
+        if (fa === null || fb === null) continue;
         const t = pareada(it.vals);
         if (!t || t.p >= alfa) continue;
-        lado[fa > fb ? "A" : "B"].items.push({ key: it.key, tipo: it.tipo, dif: Math.abs(fa - fb) });
+        if (Math.abs(t.ma - t.mb) < 0.3 || Math.max(t.ma, t.mb) < 2 * Math.min(t.ma, t.mb)) continue;
+        if (Math.sign(fa - fb) !== Math.sign(t.ma - t.mb)) continue;
+        lado[t.ma > t.mb ? "A" : "B"].items.push({ key: it.key, tipo: it.tipo, dif: Math.abs(t.ma - t.mb) });
       }
       for (const L of [lado.A, lado.B]) L.items.sort((x, y) => y.dif - x.dif).splice(4);
       return { A, B, medio, lado };
@@ -8473,13 +8708,25 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
         const d = Math.abs(relMedia(a) - relMedia(b)) / qPos.sd;
         return d < 0.4 && d + 1.96 * Math.sqrt(1 / a.length + 1 / b.length) < 0.8;
       });
-      // En el día del medio, lo que tiene más que cualquier otro día.
+      // En el día del medio, lo que tiene más que cualquier otro día. Con
+      // ese día anotado al menos 8 veces, y más seguido que los demás días
+      // juntos con la misma prueba estricta que el resto de la semana. Con un
+      // solo viernes con sentimientos anotados, un Gozo ese día bastaba para
+      // "es el día con más Gozo".
       let medioMas = null;
       if (medio !== null) {
         for (const it of items) {
-          const f = [0, 1, 2, 3, 4, 5, 6].map((w) => frecEn(it, [w]) ?? 0);
-          const otros = Math.max(...f.filter((_, w) => w !== medio));
-          if (f[medio] >= 0.5 && f[medio] >= 1.15 * otros && (!medioMas || f[medio] > medioMas.f)) medioMas = { key: it.key, tipo: it.tipo, f: f[medio] };
+          const enDia = (w) => it.vals.filter((v, i) => v !== null && dow[i] === w);
+          const dm = enDia(medio);
+          if (dm.length < RET_SEMANA_MIN_SEMANAS) continue;
+          const f = [0, 1, 2, 3, 4, 5, 6].map((w) => frecEn(it, [w]));
+          const otros = Math.max(...f.filter((x, w) => w !== medio && x !== null));
+          if (!(f[medio] >= 0.5 && f[medio] >= 1.15 * otros)) continue;
+          const resto = it.vals.filter((v, i) => v !== null && dow[i] !== medio);
+          const p1 = relMedia(dm), p0 = relMedia(resto), pp = (p1 * dm.length + p0 * resto.length) / (dm.length + resto.length);
+          const se = Math.sqrt(pp * (1 - pp) * (1 / dm.length + 1 / resto.length));
+          if (!(se > 0) || relPZ((p1 - p0) / se) >= alfa) continue;
+          if (!medioMas || f[medio] > medioMas.f) medioMas = { key: it.key, tipo: it.tipo, f: f[medio] };
         }
       }
       semana = { A, B, medio, medioMas: medioMas && { key: medioMas.key, tipo: medioMas.tipo }, lados: lado, posIgual };
@@ -10861,7 +11108,7 @@ function mostrarResultadosPro(r) {
           ));
         }
         if (d.varCambio) {
-          partes.push(P.movVarCambio(d.varCambio.ratio, P.obsCuando(d.varCambio.d)));
+          partes.push(P.movVarCambio(d.varCambio.ratio, d.varCambio.dias, d.varCambio.cero));
         }
         if (d.nivelActual) {
           const signo = d.nivelActual.dir === "+" ? 1 : -1;
@@ -10879,6 +11126,11 @@ function mostrarResultadosPro(r) {
         html += `<div class="pro-item" style="font-size:0.72rem;color:var(--dim)">${P.movConvergencia}</div>`;
       }
       html += "</div>";
+    } else if (r.n >= 14) {
+      // Sin movimientos también se dice: con historial suficiente para verlos,
+      // que no haya ninguno es un resultado.
+      html += `<div class="pro-section"><div class="pro-title">${P.secMovimientos}</div>`;
+      html += `<div class="pro-item">${P.movNinguno}</div></div>`;
     }
   }
 
@@ -11170,6 +11422,35 @@ function mostrarResultadosPro(r) {
     }
   }
 
+  // ── Predictibilidad: reloj vs clima ──
+  if (r.predictibilidad) {
+    html += `<div class="pro-section"><div class="pro-title">${P.secPredictibilidad}</div>`;
+    html += intro(P.introPredictibilidad);
+    // Las que no se pudieron medir van al final, sin barra ni porcentaje.
+    const orden = [...r.predictibilidad].sort(
+      (a, b) => (b.indice ?? -1) - (a.indice ?? -1),
+    );
+    for (const p of orden) {
+      const nombreVar = p.v !== undefined ? NV[p.v] : p.variable;
+      if (p.sinEvidencia || p.indice === null || p.indice === undefined) {
+        // Ninguna ventana tenía observaciones en el horizonte evaluado.
+        html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><em>${P.predSinEvidencia}</em></div>`;
+        continue;
+      }
+      const llenos = Math.round(p.indice * 20);
+      const barra = "█".repeat(llenos) + "░".repeat(20 - llenos);
+      const etiq = p.etiquetaKey ? P.predEtiquetas[p.etiquetaKey] : p.etiqueta;
+      // Con 0% la barra mentía: decía "cero predictibilidad" cuando lo que
+      // pasa es que adivinar el día no le gana a suponer lo de siempre.
+      const marca = p.sinVentaja
+        ? `<em>${P.predSinVentaja}</em>`
+        : `${(p.indice * 100).toFixed(0)}% · <em>${etiq}</em>`;
+      html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><span style="font-family:monospace;letter-spacing:-1px">${barra}</span> ${marca}</div>`;
+    }
+    if (orden.some((p) => p.sinVentaja)) html += intro(P.predSinVentajaNota);
+    html += "</div>";
+  }
+
   // ── Diario ──
   if (r.diario && !r.diario.insuficiente) {
     const d = r.diario;
@@ -11332,37 +11613,7 @@ function mostrarResultadosPro(r) {
     html += "</div>";
   }
 
-  // Al final: la predictibilidad, y el retrato, que es la conclusión de
-  // todo lo anterior.
-  // ── Predictibilidad: reloj vs clima ──
-  if (r.predictibilidad) {
-    html += `<div class="pro-section"><div class="pro-title">${P.secPredictibilidad}</div>`;
-    html += intro(P.introPredictibilidad);
-    // Las que no se pudieron medir van al final, sin barra ni porcentaje.
-    const orden = [...r.predictibilidad].sort(
-      (a, b) => (b.indice ?? -1) - (a.indice ?? -1),
-    );
-    for (const p of orden) {
-      const nombreVar = p.v !== undefined ? NV[p.v] : p.variable;
-      if (p.sinEvidencia || p.indice === null || p.indice === undefined) {
-        // Ninguna ventana tenía observaciones en el horizonte evaluado.
-        html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><em>${P.predSinEvidencia}</em></div>`;
-        continue;
-      }
-      const llenos = Math.round(p.indice * 20);
-      const barra = "█".repeat(llenos) + "░".repeat(20 - llenos);
-      const etiq = p.etiquetaKey ? P.predEtiquetas[p.etiquetaKey] : p.etiqueta;
-      // Con 0% la barra mentía: decía "cero predictibilidad" cuando lo que
-      // pasa es que adivinar el día no le gana a suponer lo de siempre.
-      const marca = p.sinVentaja
-        ? `<em>${P.predSinVentaja}</em>`
-        : `${(p.indice * 100).toFixed(0)}% · <em>${etiq}</em>`;
-      html += `<div class="pro-item"><span class="pro-lag-tag">${nombreVar}</span><br><span style="font-family:monospace;letter-spacing:-1px">${barra}</span> ${marca}</div>`;
-    }
-    if (orden.some((p) => p.sinVentaja)) html += intro(P.predSinVentajaNota);
-    html += "</div>";
-  }
-
+  // Al final, el retrato: la conclusión de todo lo anterior.
   const ret = renderRetrato(r, P);
   if (ret) html += ret;
 
@@ -11848,23 +12099,50 @@ function exportarJSON() {
 // propia historia en la misma computadora. El idioma se deja. Primero ofrece
 // exportar una copia; después pide escribir una palabra, para que no se
 // borre todo por tocar un botón sin querer.
+//  - Si pidió la copia y no se hizo (canceló el nombre del archivo, o no
+//    había qué exportar), no se sigue: borrar sin la copia que pidió sería
+//    lo contrario de lo que quiso.
+//  - Aunque no haya registros, puede quedar lo demás de la persona anterior:
+//    eso también se borra.
+//  - Después de borrar se comprueba que se borró. Si el navegador no dejó,
+//    se dice, y no se recarga como si hubiera salido bien.
 function empezarDeNuevo() {
   const t = T[idioma];
+  const RESTO = [BIENV_KEY, EXPORT_KEY, GEO_KEY, PRO_CACHE_KEY];
+  const queda = (k) => { try { return localStorage.getItem(k) !== null; } catch (e) { return true; } };
+  const borrar = (claves) => {
+    for (const k of claves) {
+      try { localStorage.removeItem(k); } catch (e) { /* se comprueba abajo */ }
+    }
+    if (claves.some(queda)) {
+      alert(t.reinicioFallo);
+      return false;
+    }
+    return true;
+  };
   let n = 0;
   try { n = JSON.parse(localStorage.getItem("ciclos") || "[]").length; } catch (e) { n = 0; }
   if (!n) {
+    const habia = RESTO.some(queda);
+    if (habia && !borrar(RESTO)) return false;
     alert(t.reinicioNada);
-    return false;
+    if (habia) location.reload();
+    return habia;
   }
-  if (confirm(t.reinicioExportar(n))) exportarJSON();
-  const r = prompt(t.reinicioConfirmar(n), "");
+  let conCopia = false;
+  if (confirm(t.reinicioExportar(n))) {
+    if (exportarJSON() !== true) {
+      alert(t.reinicioNoBorrado);
+      return false;
+    }
+    conCopia = true;
+  }
+  const r = prompt(t.reinicioConfirmar(n, conCopia), "");
   if (r === null || r.trim().toLowerCase() !== t.reinicioPalabra) {
     alert(t.reinicioNoBorrado);
     return false;
   }
-  for (const k of ["ciclos", BIENV_KEY, EXPORT_KEY, GEO_KEY, PRO_CACHE_KEY]) {
-    try { localStorage.removeItem(k); } catch (e) { /* nada que hacer */ }
-  }
+  if (!borrar(["ciclos", ...RESTO])) return false;
   location.reload();
   return true;
 }
