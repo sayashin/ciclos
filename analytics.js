@@ -189,9 +189,9 @@ const T = {
     optSemanas: "Semanas",
     optMeses: "Meses",
     optAnios: "Años",
-    labelMostrar: "Mostrar:",
-    optTodosLosPuntos: "Todos los puntos diarios",
-    optPromedioPeriodo: "Promedio por período",
+    labelMostrar: "Curva emocional:",
+    optTodosLosPuntos: "Todos los sentimientos",
+    optPromedioPeriodo: "Promedio del día",
     labelPrediccionControl: "Predicción (hacia adelante):",
     opt1Semana: "1 semana",
     opt1Mes: "1 mes",
@@ -484,9 +484,9 @@ const T = {
     optSemanas: "Weeks",
     optMeses: "Months",
     optAnios: "Years",
-    labelMostrar: "Show:",
-    optTodosLosPuntos: "All daily points",
-    optPromedioPeriodo: "Average per period",
+    labelMostrar: "Emotional curve:",
+    optTodosLosPuntos: "All feelings",
+    optPromedioPeriodo: "Daily average",
     labelPrediccionControl: "Prediction (forward):",
     opt1Semana: "1 week",
     opt1Mes: "1 month",
@@ -3523,7 +3523,11 @@ async function actualizarAnalisis() {
   const scores = calcularScores(registros);
 
   const resolucion = document.getElementById("resolucion").value;
-  const modoAgrup = document.getElementById("modoAgrupacion").value;
+  // "Curva emocional" solo cambia algo con "Días" (todos los sentimientos o
+  // el promedio del día en F2). Con semanas, meses o años las dos opciones
+  // dibujaban exactamente lo mismo, y el desplegable se oculta: no puede
+  // quedar un valor elegido antes, invisible, cambiando algo.
+  const modoAgrup = resolucion === "day" ? document.getElementById("modoAgrupacion").value : "all_points";
 
   const ultimaFecha = fechas[fechas.length - 1];
   const horizonte = prediccionActiva ? getHorizonteDias(ultimaFecha) : 0;
@@ -4445,7 +4449,17 @@ function abrirAnalisis() {
         ? "inline-block"
         : "none";
   };
+  // La curva emocional se elige solo con "Días": aparece y desaparece al
+  // cambiar los períodos, antes de apretar "actualizar".
+  const res = document.getElementById("resolucion");
+  res.onchange = mostrarCtrlCurva;
+  mostrarCtrlCurva();
   actualizarAnalisis();
+}
+
+function mostrarCtrlCurva() {
+  const ctrl = document.getElementById("ctrlCurvaEmocional"), res = document.getElementById("resolucion");
+  if (ctrl && res) ctrl.style.display = res.value === "day" ? "" : "none";
 }
 
 function cerrarAnalisis() {
@@ -4559,7 +4573,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "157"; // v157: retrato desde 14 días, vocabulario desde la primera semana, tu semana y la anterior
+const PRO_CACHE_VERSION = "163"; // v163: estados detectados, origen en los trigramas del I Ching
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5331,6 +5345,9 @@ const TPRO = {
     semPct: (x) => `${Math.round(x)}%`,
     semHoras: (x) => `${x.toFixed(1).replace(".", ",")} h`,
     semDias: (d, de) => (de ? `${d} de ${de} días` : `${d} ${d === 1 ? "día" : "días"}`),
+    semCobertura: (k) => `${k} días de cada semana`,
+    semNinguno: "No hubo cambios entre las dos semanas.",
+    semOtros: { actividad: "actividad", descanso: "descanso", cMundo: "pensamientos sobre el mundo", fExp: "expansión" },
     introMovimientos: "Qué se movió en tus últimos días. Una línea por variable, con todo lo que el análisis detectó sobre ella.",
     movNinguno: "En tus últimos días no se detectaron cambios.",
     movTendencia: (dir, dias, delta) => `viene ${dir} (${dias} ${dias === 1 ? "día" : "días"}, ${delta} pts)`,
@@ -5496,7 +5513,7 @@ const TPRO = {
     secDesbloqueo: "se desbloquea con más días",
 
     // ── Intros de sección (línea humana bajo cada título) ──
-    introEstados: "Cada día se ubica en uno de 8 estados según la combinación de tres ejes: hacia dónde miró tu conciencia (mundo o vos mismo), qué hizo tu fuerza (expandirse o concentrarse) y qué tono tuvo tu cognición (positivo o negativo). Los días sin ningún polo marcado son de transición — también dicen algo.",
+    introEstados: "Cada día se ubica en uno de 8 estados según la combinación de tres ejes: hacia dónde miró tu conciencia (mundo o vos mismo), qué hizo tu fuerza (expandirse o concentrarse) y qué tono tuvo tu cognición (positivo o negativo). Los días sin ningún polo marcado son de transición — también dicen algo. Los nombres y la división en ocho estados se inspiran en los trigramas del I Ching (el Libro de las mutaciones), con una interpretación propia.",
     leyendaTitulo: "los 8 estados",
     ejeMundo: "mundo", ejeVos: "vos mismo",
     ejeExp: "expansión", ejeCon: "concentración",
@@ -5620,7 +5637,7 @@ const TPRO = {
       mEsforzado: "esfuerzo", mInercia: "inercia", mRelajado: "relajación",
     },
     vocIntensidad: "intensidad",
-    vocDiversidad: (d) => `diversidad: ${d} sentimientos por día en promedio`,
+    vocDiversidad: (d) => `diversidad: ${d} sentimientos por día en promedio, en los días en que anotás alguno`,
     vocJuntos: "aparecen juntos más que el azar",
     vocNotaPct: "Los porcentajes son sobre el total de sentimientos que registraste: qué parte de tu vida emocional ocupa cada uno.",
     vocNotaFiltro: (probadas, descartadas) => `Se miraron ${probadas} combinaciones y solo quedan las que no se explican por azar. Con tantos intentos algo siempre coincide, así que cada una se mide contra lo que habría dado el azar solo${descartadas > 0 ? `; ${descartadas} ${descartadas === 1 ? "quedó afuera" : "quedaron afuera"} por no llegar` : ""}.`,
@@ -5822,6 +5839,9 @@ const TPRO = {
     semPct: (x) => `${Math.round(x)}%`,
     semHoras: (x) => `${x.toFixed(1)} h`,
     semDias: (d, de) => (de ? `${d} of ${de} days` : `${d} ${d === 1 ? "day" : "days"}`),
+    semCobertura: (k) => `${k} days of each week`,
+    semNinguno: "Nothing changed between the two weeks.",
+    semOtros: { actividad: "activity", descanso: "rest", cMundo: "thoughts about the world", fExp: "expansion" },
     introMovimientos: "What moved in your last few days. One line per variable, with everything the analysis found about it.",
     movNinguno: "No changes were detected in your recent days.",
     movTendencia: (dir, dias, delta) => `has been ${dir} (${dias} ${dias === 1 ? "day" : "days"}, ${delta} pts)`,
@@ -5978,7 +5998,7 @@ const TPRO = {
       : "your force concentrated but your desire pulled outward",
     secDesbloqueo: "unlocks with more days",
 
-    introEstados: "Each day lands in one of 8 states based on the combination of three axes: where your awareness looked (the world or yourself), what your force did (expand or concentrate), and the tone of your cognition (positive or negative). Days with no marked pole are transitions — they say something too.",
+    introEstados: "Each day lands in one of 8 states based on the combination of three axes: where your awareness looked (the world or yourself), what your force did (expand or concentrate), and the tone of your cognition (positive or negative). Days with no marked pole are transitions — they say something too. The names and the division into eight states are inspired by the trigrams of the I Ching (the Book of Changes), with an interpretation of its own.",
     leyendaTitulo: "the 8 states",
     ejeMundo: "world", ejeVos: "yourself",
     ejeExp: "expansion", ejeCon: "concentration",
@@ -6092,7 +6112,7 @@ const TPRO = {
       mEsforzado: "effort", mInercia: "inertia", mRelajado: "relaxation",
     },
     vocIntensidad: "intensity",
-    vocDiversidad: (d) => `diversity: ${d} feelings per day on average`,
+    vocDiversidad: (d) => `diversity: ${d} feelings per day on average, on the days you record any`,
     vocJuntos: "appear together more than chance",
     vocNotaPct: "Percentages are out of all the feelings you logged: what share of your emotional life each one takes up.",
     vocNotaFiltro: (probadas, descartadas) => `${probadas} combinations were examined and only the ones chance does not explain are kept. With that many tries something always lines up, so each one is measured against what chance alone would have given${descartadas > 0 ? `; ${descartadas} did not make it` : ""}.`,
@@ -6379,6 +6399,13 @@ function cambioVarTramo(y) {
 }
 // Tramos seguidos de L días de calendario, hacia atrás desde `fin` y sin
 // pasar de `desde`: los valores anotados de cada uno, si son al menos `min`.
+// Un tramo de referencia puede tener menos datos que el reciente (5 de 14
+// días, si antes se anotaba poco). Medido con 300 historiales por caso, sin
+// cambios, que antes se anotaban 6 de cada 10 días o 1 de cada 3 y las dos
+// últimas semanas todos, con días sueltos, algo y muy parecidos entre sí: no
+// apareció ninguna variabilidad falsa (0 en 1.800 series en cada caso). Lo
+// que se pierde es ver cambios reales: un aumento al triple se ve en 30 a
+// 107 de 300, contra 236 a 275 con días parejos.
 function cambioVentanas(cal, fin, L, desde, min) {
   const out = [];
   for (let f = fin; f - L >= desde; f -= L) {
@@ -8510,46 +8537,89 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
 // no una prueba: dice qué números tuviste, no que algo haya cambiado de
 // verdad (para eso están los movimientos recientes). Los 7 días terminan en
 // el último registro, así cada lado tiene un día de cada día de la semana.
-// Cada lado necesita al menos 4 días registrados, y cada número, al menos 3
-// días con ese dato. De los sentimientos se muestran 4: primero los que más
-// cambiaron, después los más frecuentes; los días se cuentan sobre los días
-// con algún sentimiento anotado.
-const SEMANA_MIN_DIAS = 14;
+// Cada número se calcula con los mismos días de la semana en los dos lados:
+// si un lunes no se anotó, tampoco cuenta el lunes del otro lado. Si no,
+// con una rutina que no cambia, dejar de anotar unos días hábiles daba
+// "90% → 55%" y "6 → 9,5 h" sin que hubiera cambiado nada. Cada lado
+// necesita al menos 4 días registrados, y cada número, al menos 3 días
+// iguales con ese dato; si son menos de 7, se dice cuántos. De los
+// sentimientos se muestran 4: primero los que más cambiaron, después los
+// más frecuentes; los días se cuentan sobre los días con algún sentimiento
+// anotado en los dos lados.
+// Lo que no cambió no se muestra (tal como se ve: "70% → 70%" o "8,9 h → 8,9
+// h" tampoco); si no cambió nada, se dice.
+// Del resto de las respuestas (actividad, descanso, cuánto pensás en el
+// mundo, expansión, cada pensamiento y cada acontecimiento) se muestran solo
+// las 3 que más cambiaron, y solo si cambiaron al menos 1 hora, 10 puntos o
+// 2 días; para elegir entre ellas, cada cambio se mide en esas unidades.
 const SEMANA_MIN_LADO = 4;
 const SEMANA_MIN_DATO = 3;
 const SEMANA_MAX_SENT = 4;
+const SEMANA_MAX_OTROS = 3;
+const SEMANA_OTROS_HORAS = ["actividad", "descanso"]; // 1 hora
+const SEMANA_OTROS_PCT = ["cMundo", "fExp"]; // 10 puntos
+// Con un registro por día, la primera vez que hay 4 días en los 7 anteriores.
+const SEMANA_MIN_DIAS = 7 + SEMANA_MIN_LADO;
 function calcularSemanaAnterior(registros, fechas) {
   const n = registros.length;
-  if (n < SEMANA_MIN_DIAS || !fechas || fechas.length !== n) return null;
+  if (n < 2 * SEMANA_MIN_LADO || !fechas || fechas.length !== n) return null;
   const dia = (f) => Math.round(new Date(f).setHours(12, 0, 0, 0) / 864e5);
   const ultimo = dia(fechas[n - 1]);
-  const lados = [[], []]; // 0: los 7 anteriores, 1: los últimos 7
+  // lados[0]: los 7 anteriores, lados[1]: los últimos 7; la posición k es el
+  // mismo día de la semana en los dos.
+  const lados = [Array(7).fill(null), Array(7).fill(null)];
   registros.forEach((r, i) => {
     const d = ultimo - dia(fechas[i]);
-    if (d >= 0 && d < 7) lados[1].push(r);
-    else if (d >= 7 && d < 14) lados[0].push(r);
+    if (d >= 0 && d < 7) lados[1][d] = r;
+    else if (d >= 7 && d < 14) lados[0][d - 7] = r;
   });
-  if (lados.some((l) => l.length < SEMANA_MIN_LADO)) return null;
-  const promedio = (regs, f) => { const v = regs.map(f).filter((x) => x !== null && Number.isFinite(x)); return v.length >= SEMANA_MIN_DATO ? relMedia(v) : null; };
-  const par = (f) => { const x = lados.map((l) => promedio(l, f)); return x.every((v) => v !== null) ? x : null; };
+  const cuantos = lados.map((l) => l.filter(Boolean).length);
+  if (cuantos.some((c) => c < SEMANA_MIN_LADO)) return null;
+  // Un número: el promedio de cada lado en los días de la semana que tienen
+  // el dato en los dos.
+  const par = (f) => {
+    const x = lados.map((l) => l.map((r) => { const v = r ? f(r) : null; return v !== null && Number.isFinite(v) ? v : null; }));
+    const ks = [0, 1, 2, 3, 4, 5, 6].filter((k) => x[0][k] !== null && x[1][k] !== null);
+    return ks.length >= SEMANA_MIN_DATO ? { v: x.map((l) => relMedia(ks.map((k) => l[k]))), dias: ks.length } : null;
+  };
   const pos = par((r) => pctConDato(r, "cPos"));
   const sueno = par((r) => horasValidas(r.sueno));
-  // Sentimientos: días con cada uno, sobre los días con alguno.
-  const sentDe = lados.map((l) => l.map((r) => new Set(sentimientosDeRegistro(r.pairs).map((x) => PAIRS_NAMES[x.par][x.lado]))).filter((s) => s.size > 0));
+  // Sentimientos: días con cada uno, sobre los días con alguno en los dos lados.
+  const sentDe = lados.map((l) => l.map((r) => (r ? new Set(sentimientosDeRegistro(r.pairs).map((x) => PAIRS_NAMES[x.par][x.lado])) : new Set())));
+  const ks = [0, 1, 2, 3, 4, 5, 6].filter((k) => sentDe[0][k].size > 0 && sentDe[1][k].size > 0);
   let sent = [];
-  const diasSent = sentDe.map((l) => l.length);
-  if (diasSent.every((d) => d >= SEMANA_MIN_DATO)) {
-    const nombres = new Set(sentDe.flatMap((l) => l.flatMap((s) => [...s])));
+  if (ks.length >= SEMANA_MIN_DATO) {
+    const nombres = new Set(ks.flatMap((k) => [...sentDe[0][k], ...sentDe[1][k]]));
     sent = [...nombres].map((nom) => {
-      const d = sentDe.map((l) => l.filter((s) => s.has(nom)).length);
-      // Cuánto cambió, como si los dos lados tuvieran 7 días con sentimientos.
-      return { nombre: nom, dias: d, cambio: Math.abs(d[1] / diasSent[1] - d[0] / diasSent[0]) * 7 };
-    }).filter((x) => Math.max(...x.dias) >= 2)
+      const d = sentDe.map((l) => ks.filter((k) => l[k].has(nom)).length);
+      return { nombre: nom, dias: d, cambio: Math.abs(d[1] - d[0]) };
+    }).filter((x) => Math.max(...x.dias) >= 2 && x.cambio > 0)
       .sort((x, y) => y.cambio - x.cambio || (y.dias[0] + y.dias[1]) - (x.dias[0] + x.dias[1]))
       .slice(0, SEMANA_MAX_SENT);
   }
-  if (!pos && !sueno && !sent.length) return null;
-  return { dias: lados.map((l) => l.length), pos, sueno, sent, diasSent };
+  // El resto de las respuestas: solo lo que más cambió.
+  const otros = [];
+  for (const k of SEMANA_OTROS_HORAS) { const x = par((r) => horasValidas(r[k])); if (x) otros.push({ tipo: "horas", clave: k, ...x, cambio: Math.abs(x.v[1] - x.v[0]) }); }
+  for (const k of SEMANA_OTROS_PCT) { const x = par((r) => pctConDato(r, k)); if (x) otros.push({ tipo: "pct", clave: k, ...x, cambio: Math.abs(x.v[1] - x.v[0]) / 10 }); }
+  const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  for (const [grupo, etiquetas] of [["cog", VOCAB_LABELS_COG], ["mat", VOCAB_LABELS_MAT]]) for (const k of Object.keys(etiquetas)) {
+    const x = lados.map((l) => l.map((r) => (r ? num(r[k]) : null)));
+    const kd = [0, 1, 2, 3, 4, 5, 6].filter((w) => x[0][w] !== null && x[1][w] !== null);
+    if (kd.length < SEMANA_MIN_DATO) continue;
+    const d = x.map((l) => kd.filter((w) => l[w] > 0).length);
+    otros.push({ tipo: grupo, clave: k, d, dias: kd.length, cambio: Math.abs(d[1] - d[0]) / 2 });
+  }
+  const cambios = otros.filter((o) => o.cambio >= 1).sort((x, y) => y.cambio - x.cambio).slice(0, SEMANA_MAX_OTROS);
+  // Sin ningún dato para comparar, no hay sección; con datos y sin cambios,
+  // la sección dice que no hubo cambios.
+  if (!pos && !sueno && ks.length < SEMANA_MIN_DATO && !otros.length) return null;
+  const cambio = (x, f) => (x && f(x.v[0]) !== f(x.v[1]) ? x : null);
+  return {
+    dias: cuantos,
+    pos: cambio(pos, (v) => Math.round(v)),
+    sueno: cambio(sueno, (v) => v.toFixed(1)),
+    sent, diasSent: ks.length, otros: cambios,
+  };
 }
 
 // ── Tu retrato ──
@@ -9036,13 +9106,15 @@ function calcularVocabulario(registros, fechas = null, dichas = null) {
       intMedia: s.total / s.dias,
     }))
     .sort((a, b) => b.dias - a.dias);
-  // Diversidad emocional
+  // Diversidad emocional: cuántos sentimientos por día, en los días con
+  // alguno. Antes contaba como cero los días sin sentimientos anotados: con
+  // Paz sola en 7 de 14 días daba 0,5 en vez de 1.
   const divPorDia = registros.map((r) => {
     let c = 0;
     for (const p of (r.pairs || [])) { if (p.a > 0) c++; if (p.b > 0) c++; }
     return c;
-  });
-  const diversidad = mean(divPorDia);
+  }).filter((c) => c > 0);
+  const diversidad = divPorDia.length ? mean(divPorDia) : 0;
 
   // ── Qué va junto el mismo día: aparte, no depende de los sentimientos ──
   const rel = calcularRelacionesItems(registros, fechas, dichas);
@@ -11172,20 +11244,6 @@ function mostrarResultadosPro(r) {
 
   }
 
-  // ── Tu semana y la anterior ──
-  if (r.semanaAnterior) {
-    const S = r.semanaAnterior;
-    const fila = (nombre, antes, ahora) => `<div class="pro-item"><strong>${nombre}</strong> · ${antes} → ${ahora}</div>`;
-    html += `<div class="pro-section"><div class="pro-title">${P.secSemana}</div>`;
-    html += intro(P.introSemana);
-    if (S.pos) html += fila(P.semPos, P.semPct(S.pos[0]), P.semPct(S.pos[1]));
-    if (S.sueno) html += fila(P.semSueno, P.semHoras(S.sueno[0]), P.semHoras(S.sueno[1]));
-    // Si un lado tiene menos días con sentimientos, se dice de cuántos.
-    const deCuantos = S.diasSent && S.diasSent[0] !== S.diasSent[1];
-    for (const s of S.sent || []) html += fila(sentLoc(s.nombre), P.semDias(s.dias[0], deCuantos ? S.diasSent[0] : null), P.semDias(s.dias[1], deCuantos ? S.diasSent[1] : null));
-    html += "</div>";
-  }
-
   // ── Movimientos recientes ──
   // Antes esto eran dos secciones, "tendencias" y "observaciones", organizadas
   // por método de cálculo. Una misma variable podía aparecer en tres líneas
@@ -11562,6 +11620,33 @@ function mostrarResultadosPro(r) {
         html += `<div class="pro-item">${P.valPerdidaBien(tn.valencia.perdidaBienPensada)}</div>`;
       html += "</div>";
     }
+  }
+
+  // ── Tu semana y la anterior ──
+  if (r.semanaAnterior) {
+    const S = r.semanaAnterior;
+    const fila = (nombre, antes, ahora, extra = "") => `<div class="pro-item"><strong>${nombre}</strong> · ${antes} → ${ahora}${extra}</div>`;
+    // Si un número sale de menos de 7 días de cada semana, se dice de cuántos.
+    const cobertura = (x) => (x.dias < 7 ? ` (${P.semCobertura(x.dias)})` : "");
+    html += `<div class="pro-section"><div class="pro-title">${P.secSemana}</div>`;
+    html += intro(P.introSemana);
+    if (!S.pos && !S.sueno && !(S.sent || []).length && !(S.otros || []).length) html += intro(P.semNinguno);
+    if (S.pos) html += fila(P.semPos, P.semPct(S.pos.v[0]), P.semPct(S.pos.v[1]), cobertura(S.pos));
+    if (S.sueno) html += fila(P.semSueno, P.semHoras(S.sueno.v[0]), P.semHoras(S.sueno.v[1]), cobertura(S.sueno));
+    // Los sentimientos, sobre cuántos días con sentimientos, si son menos de 7:
+    // "3 días → 3 días" se leía como 3 de 7, y eran 3 de 3.
+    const de = S.diasSent < 7 ? S.diasSent : null;
+    for (const s of S.sent || []) html += fila(sentLoc(s.nombre), P.semDias(s.dias[0], de), P.semDias(s.dias[1], de));
+    // Lo que más cambió del resto de las respuestas.
+    for (const o of S.otros || []) {
+      if (o.tipo === "horas") html += fila(P.semOtros[o.clave], P.semHoras(o.v[0]), P.semHoras(o.v[1]), cobertura(o));
+      else if (o.tipo === "pct") html += fila(P.semOtros[o.clave], P.semPct(o.v[0]), P.semPct(o.v[1]), cobertura(o));
+      else {
+        const nombre = (o.tipo === "cog" ? P.vocCogLabels : P.vocMatLabels)[o.clave] || o.clave, deO = o.dias < 7 ? o.dias : null;
+        html += fila(nombre, P.semDias(o.d[0], deO), P.semDias(o.d[1], deO));
+      }
+    }
+    html += "</div>";
   }
 
   // ── Predictibilidad: reloj vs clima ──
