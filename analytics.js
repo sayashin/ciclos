@@ -4559,7 +4559,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "155"; // v155: movimientos recientes (nivel y variabilidad) y empezar de nuevo, auditoría 28
+const PRO_CACHE_VERSION = "157"; // v157: retrato desde 14 días, vocabulario desde la primera semana, tu semana y la anterior
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5214,7 +5214,7 @@ function detectarEstadoDia(c1, f1, c2, f2alto, f2bajo, m2, escala) {
   };
 }
 
-function calcularCoherencia(scores) {
+function calcularCoherencia(scores, fechas = null) {
   const n = scores[0]?.length || 0;
   const escT = n > 0 ? escalaTension(scores, n) : null;
   // El estado del ÚLTIMO día es un cálculo de un solo día: se puede dar desde
@@ -5255,21 +5255,30 @@ function calcularCoherencia(scores) {
   const estadoHoy = estados.length > 0 && estados[estados.length - 1].idx === n - 1
     ? estados[estados.length - 1] : null;
 
-  // Predominante en últimos 14 días
-  const ultimos14 = estados.filter(e => e.idx >= n - 14);
+  // Con fechas, todo en días de calendario: "los últimos 14 días" son los
+  // 14 días hasta el último registro, y un día sin registro corta una racha.
+  // Sin fechas, se cuentan registros.
+  const diaCal = (i) => (fechas && fechas[i] ? Math.round((new Date(fechas[i]).setHours(12, 0, 0, 0) - new Date(fechas[0]).setHours(12, 0, 0, 0)) / 86400000) : i);
+  const ultimoDia = diaCal(n - 1);
 
-  // Racha consecutiva
+  // Predominante en últimos 14 días
+  const ultimos14 = estados.filter(e => diaCal(e.idx) > ultimoDia - 14);
+
+  // Racha consecutiva: el mismo estado en días seguidos. Un día de
+  // transición (sin estado) o sin registro en el medio la corta: antes solo
+  // se miraba que el estado anterior de la lista fuera el mismo, y cuatro
+  // días de Cielo separados por días de transición daban "4 días consecutivos".
   let rachaMax = null, rachaActual = null, rachaCount = 0;
   for (const e of ultimos14) {
-    if (rachaActual && e.nombre === rachaActual.nombre) {
+    if (rachaActual && e.nombre === rachaActual.nombre && diaCal(e.idx) === diaCal(rachaActual.idx) + 1) {
       rachaCount++;
       if (rachaCount >= 3 && (!rachaMax || rachaCount > rachaMax.count)) {
         rachaMax = { nombre: e.nombre, count: rachaCount };
       }
     } else {
-      rachaActual = e;
       rachaCount = 1;
     }
+    rachaActual = e;
   }
 
   // Más frecuente en 14 días
@@ -5315,6 +5324,13 @@ const TPRO = {
     secPredominante: "predominante · últimos 14 días",
     secHoy: "estado de hoy",
     secMovimientos: "movimientos recientes",
+    secSemana: "tu semana y la anterior",
+    introSemana: "Tus últimos 7 días al lado de los 7 anteriores.",
+    semPos: "pensamientos positivos",
+    semSueno: "sueño",
+    semPct: (x) => `${Math.round(x)}%`,
+    semHoras: (x) => `${x.toFixed(1).replace(".", ",")} h`,
+    semDias: (d, de) => (de ? `${d} de ${de} días` : `${d} ${d === 1 ? "día" : "días"}`),
     introMovimientos: "Qué se movió en tus últimos días. Una línea por variable, con todo lo que el análisis detectó sobre ella.",
     movNinguno: "En tus últimos días no se detectaron cambios.",
     movTendencia: (dir, dias, delta) => `viene ${dir} (${dias} ${dias === 1 ? "día" : "días"}, ${delta} pts)`,
@@ -5493,6 +5509,7 @@ const TPRO = {
     introPredictibilidad: "¿Qué tan bien se puede anticipar cada variable? 100% = sigue un patrón fiable (reloj) · 0% = solo se puede observar (clima).",
     introHmm: (K) => `Tu vida agrupada en ${K} fases que duran varios días. A diferencia de los tipos de día — donde cada día se mira solo —, acá importa la permanencia: cuánto dura cada fase y hacia dónde suele pasar después. La cantidad de fases la elige el análisis probando de 2 a 5 y quedándose con la que mejor explica tus datos.`,
     introVocabulario: "Los ítems singulares, fuera de las curvas: qué se repite, qué aparece junto más de lo que el azar explica, y qué es raro. La interpretación es tuya.",
+    introVocabularioInicio: "Los ítems singulares, fuera de las curvas: qué se repite. La interpretación es tuya.",
 
     // ── Estados ──
     diaSing: "día", diaPlur: "días",
@@ -5753,11 +5770,17 @@ const TPRO = {
       predicciones: "primeras predicciones",
       vocabulario: "vocabulario de tus días",
       tension: "tensión entre fuerza y deseo",
-      crosscorr: "relaciones entre variables",
+      crosscorr: "relaciones con días de diferencia",
+      predictibilidad: "predictibilidad",
+      retrato: "tu retrato",
+      semana: "tu semana y la anterior",
+      juntos: "lo que aparece junto",
       stl: "tendencias y precursores",
       changepoints: "detección de cambios de nivel",
+      relaciones: "relaciones entre variables",
       clustering: "tus tipos de día",
       hmm: "fases de tu vida (secuencias)",
+      variabilidad: "cambios de variabilidad",
     },
     desbProgreso: (n, min) => `día ${n} de ${min}`,
 
@@ -5792,6 +5815,13 @@ const TPRO = {
     secPredominante: "predominant · last 14 days",
     secHoy: "today's state",
     secMovimientos: "recent movements",
+    secSemana: "your week and the one before",
+    introSemana: "Your last 7 days next to the 7 before.",
+    semPos: "positive thoughts",
+    semSueno: "sleep",
+    semPct: (x) => `${Math.round(x)}%`,
+    semHoras: (x) => `${x.toFixed(1)} h`,
+    semDias: (d, de) => (de ? `${d} of ${de} days` : `${d} ${d === 1 ? "day" : "days"}`),
     introMovimientos: "What moved in your last few days. One line per variable, with everything the analysis found about it.",
     movNinguno: "No changes were detected in your recent days.",
     movTendencia: (dir, dias, delta) => `has been ${dir} (${dias} ${dias === 1 ? "day" : "days"}, ${delta} pts)`,
@@ -5961,6 +5991,7 @@ const TPRO = {
     introPredictibilidad: "How well can each variable be anticipated? 100% = follows a reliable pattern (clock) · 0% = can only be observed (weather).",
     introHmm: (K) => `Your life grouped into ${K} phases that last several days. Unlike types of days — where each day is seen alone — here persistence matters: how long each phase lasts and where it usually goes next. The number of phases is chosen by the analysis, trying 2 to 5 and keeping the one that best explains your data.`,
     introVocabulario: "The singular items, outside the curves: what repeats, what appears together more than chance explains, and what is rare. The interpretation is yours.",
+    introVocabularioInicio: "The singular items, outside the curves: what repeats. The interpretation is yours.",
 
     diaSing: "day", diaPlur: "days",
     vecesSuf: "times",
@@ -6189,11 +6220,17 @@ const TPRO = {
       predicciones: "first predictions",
       vocabulario: "vocabulary of your days",
       tension: "tension between force and desire",
-      crosscorr: "relationships between variables",
+      crosscorr: "relationships a few days apart",
+      predictibilidad: "predictability",
+      retrato: "your portrait",
+      semana: "your week and the one before",
+      juntos: "what appears together",
       stl: "trends and precursors",
       changepoints: "level-change detection",
+      relaciones: "relationships between variables",
       clustering: "your types of days",
       hmm: "phases of your life (sequences)",
+      variabilidad: "changes in variability",
     },
     desbProgreso: (n, min) => `day ${n} of ${min}`,
 
@@ -6291,24 +6328,25 @@ function locEstado(def) {
 //    reparten los valores ni cuánto se parecen los días seguidos. Tiene que
 //    haber cambiado también respecto de las 4 semanas anteriores, al doble o
 //    a la mitad, en las dos mitades, y no venir ya de la semana anterior. Se
-//    dice el período (la última semana o las últimas dos), no el día.
+//    dice el período (la última semana o las últimas dos), no el día. Los
+//    tramos son de días de calendario (ver abajo).
 // Medido con 1.000 historiales de 150 días por caso (6 variables, rutina
 // semanal, 1 de cada 10 días sin anotar; un desvío son 20 puntos), con días
 // sueltos, con días algo parecidos y con días muy parecidos entre sí
-// (memoria 0 / 0,5 / 0,85). Sin ningún cambio, algo aparece en 3 / 5 / 0 (con
+// (memoria 0 / 0,5 / 0,85). Sin ningún cambio, algo aparece en 4 / 4 / 0 (con
 // la versión anterior, y 200 historiales: 11 / 7 / 5); con 60 días de
 // historial, en 1 / 9 / 28. Un cambio de nivel de hace 10 días que se
 // mantiene se dice en 83 / 22 / 2 si es de 1 desvío, en 711 / 205 / 19 si es
 // de 2 y en 981 / 642 / 130 si es de 3 (con días muy parecidos casi no se
 // puede distinguir de una racha), y el día queda a 2 o menos del verdadero
-// en 19 de cada 20. Cuando solo cambia el nivel, la variabilidad se dice en
-// 1 / 0 / 0 (antes, con días sueltos, en 1 de cada 20). Una variabilidad que
-// hace 11 días pasó al doble se dice en 216 / 192 / 203; al triple, en 716 /
-// 725 / 805; si desapareció, en 898 / 949 / 957.
+// en 19 de cada 20. Cuando solo cambia el nivel, la variabilidad no se dice
+// nunca (antes, con días sueltos, en 1 de cada 20). Una variabilidad que
+// hace 11 días pasó al doble se dice en 196 / 189 / 201; al triple, en 719 /
+// 713 / 809; si desapareció, en 874 / 921 / 941.
 // Lo que todavía confunde, de cada 1.000 con días sueltos: una variabilidad
-// que cambió hace 25 días se dice como reciente en 99; un cambio de nivel
+// que cambió hace 25 días se dice como reciente en 95; un cambio de nivel
 // de 4 desvíos de hace 18 días, como de hace 13, en 45; uno que duró 8 días
-// y volvió hace 3, en 45; un solo día muy raro, como más variabilidad, en 16.
+// y volvió hace 3, en 45; un solo día muy raro, como más variabilidad, en 10.
 const CAMBIO_DESPUES_MIN = 5; // días anotados después del cambio, para el nivel
 const CAMBIO_VAR_MIN = 6; // ídem, para la variabilidad
 const CAMBIO_ANTES = 28;
@@ -6319,6 +6357,10 @@ const CAMBIO_MIN_TRAMOS = 6; // tramos anteriores para saber qué es lo esperabl
 // Margen de toda la sección: 1 en 20, repartido entre las 6 variables y las
 // dos cosas que se miran en cada una (nivel y variabilidad).
 const CAMBIO_ALFA = 0.05 / 12;
+// Días para mirar la variabilidad de las dos últimas semanas: esas dos
+// semanas y, antes, tantos tramos de dos semanas como hacen falta para saber
+// qué es lo esperable. La de la última semana sola puede aparecer antes.
+const CAMBIO_VAR_DIAS = 14 + CAMBIO_MIN_TRAMOS * 14;
 
 // Variabilidad de un tramo alrededor de su nivel, dejando que el nivel
 // cambie hasta dos veces: la menor suma de cuadrados entre todas las maneras
@@ -6335,10 +6377,14 @@ function cambioVarTramo(y) {
   for (let i = 0; i <= n; i++) for (let j = i; j <= n; j++) mejor = Math.min(mejor, sc(0, i) + sc(i, j) + sc(j, n));
   return mejor / (n - 3);
 }
-// Parte una lista en tramos seguidos de k valores, desde el final.
-function cambioTramos(y, k) {
+// Tramos seguidos de L días de calendario, hacia atrás desde `fin` y sin
+// pasar de `desde`: los valores anotados de cada uno, si son al menos `min`.
+function cambioVentanas(cal, fin, L, desde, min) {
   const out = [];
-  for (let fin = y.length; fin - k >= 0; fin -= k) out.push(y.slice(fin - k, fin));
+  for (let f = fin; f - L >= desde; f -= L) {
+    const y = cal.slice(f - L, f).filter(Number.isFinite);
+    if (y.length >= min) out.push(y);
+  }
   return out;
 }
 
@@ -6426,20 +6472,25 @@ function cambiosRecientes(scores, fechas) {
     // aparta de la rutina sigue variando, y lo que la persona ve es que dejó
     // de variar. La rutina entra igual en lo esperable, porque sale de tramos
     // del mismo largo.
+    // Los tramos son de días de calendario, no de registros: si antes se
+    // anotaba día por medio, 14 registros eran 4 semanas, y con días que se
+    // parecen a los vecinos, 4 semanas varían más que 2. Lo esperable salía
+    // más alto y un aumento real se veía menos. Medido con 400 historiales que
+    // antes se anotaban día por medio: con días muy parecidos entre sí, un
+    // aumento al triple se decía en 9 y ahora en 20; sin cambios, nunca.
     const cubo = (tramos) => tramos.map((y) => Math.cbrt(cambioVarTramo(y)));
-    const previos = cal.slice(0, corte).filter(Number.isFinite);
-    const semanas = cubo(cambioTramos(previos, 6)), semanaTipica = semanas.length >= CAMBIO_MIN_TRAMOS ? relMedia(semanas) ** 1.5 : null;
+    const semanas = cubo(cambioVentanas(cal, corte, 7, 0, 5)), semanaTipica = semanas.length >= CAMBIO_MIN_TRAMOS ? relMedia(semanas) ** 1.5 : null;
     const variab = (c) => {
-      const desp = cal.slice(c).filter(Number.isFinite), antes = cal.slice(Math.max(0, c - CAMBIO_ANTES), c).filter(Number.isFinite);
+      const L = N - c, desp = cal.slice(c).filter(Number.isFinite), antes = cambioVentanas(cal, c, L, Math.max(0, c - CAMBIO_ANTES), 5);
       const nD = desp.length;
-      if (nD < CAMBIO_VAR_MIN || antes.length < Math.max(14, nD)) return null;
-      const ref = cubo(cambioTramos(previos, nD)); // lo esperable: todos los tramos anteriores del mismo largo
+      if (nD < CAMBIO_VAR_MIN || antes.length < 2) return null;
+      const ref = cubo(cambioVentanas(cal, corte, L, 0, 5)); // lo esperable: todos los tramos anteriores del mismo largo
       if (ref.length < CAMBIO_MIN_TRAMOS) return null;
       const tD = Math.cbrt(cambioVarTramo(desp)), mT = relMedia(ref);
       // La dispersión entre tramos no puede ser menor que la que habría con días sueltos.
       const sT = Math.max(relDesvio(ref), Math.sqrt(2 / (nD - 3)) / 3 * Math.max(mT, Math.cbrt(CAMBIO_PISO_SD ** 2)));
       const t = (tD - mT) / (sT * Math.sqrt(1 + 1 / ref.length));
-      return { desp, antes, nD, t, p: relPT(t, ref.length - 1), sdD: tD ** 1.5 };
+      return { L, desp, antes, nD, t, p: relPT(t, ref.length - 1), sdD: tD ** 1.5 };
     };
     // Primero, si hubo un cambio: la última semana y las últimas dos, las dos
     // únicas pruebas. Después, desde cuándo: el día que mejor lo muestra entre
@@ -6454,12 +6505,14 @@ function cambiosRecientes(scores, fechas) {
     for (let c = corte; c <= N - CAMBIO_VAR_MIN; c++) {
       const x = variab(c);
       if (!x || Math.sign(x.t) !== s) continue;
-      const sdA = relMedia(cubo(cambioTramos(x.antes, x.nD))) ** 1.5;
+      const sdA = relMedia(cubo(x.antes)) ** 1.5;
       const ratio = Math.max(x.sdD, CAMBIO_PISO_SD) / Math.max(sdA, CAMBIO_PISO_SD);
       if (!(ratio >= 2 || ratio <= 0.5) || Math.abs(x.sdD - sdA) < CAMBIO_MIN_VAR || Math.sign(x.sdD - sdA) !== s) continue;
       // Las dos mitades, contra tramos de ese mismo largo de las 4 semanas anteriores.
       const hv = x.nD >> 1, medio = Math.sqrt(ratio);
-      const sdAh = Math.max(Math.sqrt(relMedia(cambioTramos(x.antes, hv).map((y) => relDesvio(y) ** 2))), CAMBIO_PISO_SD);
+      const mitades = cambioVentanas(cal, c, Math.ceil(x.L / 2), Math.max(0, c - CAMBIO_ANTES), 3);
+      if (!mitades.length) continue;
+      const sdAh = Math.max(Math.sqrt(relMedia(mitades.map((y) => relDesvio(y) ** 2))), CAMBIO_PISO_SD);
       const mitad = (y) => { const q = Math.max(relDesvio(y), CAMBIO_PISO_SD) / sdAh; return ratio > 1 ? q >= medio : q <= medio; };
       if (!mitad(x.desp.slice(0, hv)) || !mitad(x.desp.slice(x.nD - hv))) continue;
       // Ya venía de antes: la semana anterior al día candidato ya variaba así
@@ -7347,10 +7400,15 @@ function diasDominantes(idxs, fechas) {
 // Las 6 curvas comprimen los datos; acá se analizan los ítems singulares:
 // qué sentimientos con nombre aparecen y cuánto se repiten, qué aparece
 // JUNTO más de lo que el azar explicaría (lift), y las rarezas.
-// Funciona desde ~20 días — no necesita curvas largas.
+// Cuántos días aparece cada sentimiento y con qué intensidad es una cuenta:
+// está desde la primera semana. Las rarezas y las asimetrías (más errores
+// que aciertos, etc.) esperan a los 20 días: con una semana, todo apareció
+// "pocas veces" y cualquier asimetría es de dos o tres días. Lo que aparece
+// junto es una prueba y tiene su propio mínimo (el de las relaciones).
 // Espejo, no oráculo: muestra el patrón; la interpretación es del usuario.
 
 const VOCAB_MIN_DIAS = 20;
+const VOCAB_MIN_INVENTARIO = 7;
 // Qué va junto: una respuesta entra si al menos 10 días es distinta de lo de
 // siempre; se muestra desde r = 0,4; hasta 12 líneas.
 const VOCAB_MIN_DISTINTOS = 10;
@@ -8446,6 +8504,54 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
   return { cruces: vistos.slice(0, VOCAB_MAX_CRUCES), pruebas: pruebas.length, descartados };
 }
 
+// ── Tu semana y la anterior ──
+// Tus últimos 7 días al lado de los 7 anteriores: lo positivo de lo que
+// pensás, las horas de sueño y los días con cada sentimiento. Es una cuenta,
+// no una prueba: dice qué números tuviste, no que algo haya cambiado de
+// verdad (para eso están los movimientos recientes). Los 7 días terminan en
+// el último registro, así cada lado tiene un día de cada día de la semana.
+// Cada lado necesita al menos 4 días registrados, y cada número, al menos 3
+// días con ese dato. De los sentimientos se muestran 4: primero los que más
+// cambiaron, después los más frecuentes; los días se cuentan sobre los días
+// con algún sentimiento anotado.
+const SEMANA_MIN_DIAS = 14;
+const SEMANA_MIN_LADO = 4;
+const SEMANA_MIN_DATO = 3;
+const SEMANA_MAX_SENT = 4;
+function calcularSemanaAnterior(registros, fechas) {
+  const n = registros.length;
+  if (n < SEMANA_MIN_DIAS || !fechas || fechas.length !== n) return null;
+  const dia = (f) => Math.round(new Date(f).setHours(12, 0, 0, 0) / 864e5);
+  const ultimo = dia(fechas[n - 1]);
+  const lados = [[], []]; // 0: los 7 anteriores, 1: los últimos 7
+  registros.forEach((r, i) => {
+    const d = ultimo - dia(fechas[i]);
+    if (d >= 0 && d < 7) lados[1].push(r);
+    else if (d >= 7 && d < 14) lados[0].push(r);
+  });
+  if (lados.some((l) => l.length < SEMANA_MIN_LADO)) return null;
+  const promedio = (regs, f) => { const v = regs.map(f).filter((x) => x !== null && Number.isFinite(x)); return v.length >= SEMANA_MIN_DATO ? relMedia(v) : null; };
+  const par = (f) => { const x = lados.map((l) => promedio(l, f)); return x.every((v) => v !== null) ? x : null; };
+  const pos = par((r) => pctConDato(r, "cPos"));
+  const sueno = par((r) => horasValidas(r.sueno));
+  // Sentimientos: días con cada uno, sobre los días con alguno.
+  const sentDe = lados.map((l) => l.map((r) => new Set(sentimientosDeRegistro(r.pairs).map((x) => PAIRS_NAMES[x.par][x.lado]))).filter((s) => s.size > 0));
+  let sent = [];
+  const diasSent = sentDe.map((l) => l.length);
+  if (diasSent.every((d) => d >= SEMANA_MIN_DATO)) {
+    const nombres = new Set(sentDe.flatMap((l) => l.flatMap((s) => [...s])));
+    sent = [...nombres].map((nom) => {
+      const d = sentDe.map((l) => l.filter((s) => s.has(nom)).length);
+      // Cuánto cambió, como si los dos lados tuvieran 7 días con sentimientos.
+      return { nombre: nom, dias: d, cambio: Math.abs(d[1] / diasSent[1] - d[0] / diasSent[0]) * 7 };
+    }).filter((x) => Math.max(...x.dias) >= 2)
+      .sort((x, y) => y.cambio - x.cambio || (y.dias[0] + y.dias[1]) - (x.dias[0] + x.dias[1]))
+      .slice(0, SEMANA_MAX_SENT);
+  }
+  if (!pos && !sueno && !sent.length) return null;
+  return { dias: lados.map((l) => l.length), pos, sueno, sent, diasSent };
+}
+
 // ── Tu retrato ──
 // Un resumen en palabras, sin números (los números están en el resto del
 // análisis): lo habitual, cómo cambia según el día de la semana, lo que suele
@@ -8453,11 +8559,19 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
 // "autoexigente". Cada frase sale de un cálculo que pasa una prueba; lo que no
 // la pasa no se dice. Las palabras ("casi todos tus días", "la mitad de las
 // veces") salen de las proporciones, con los cortes de abajo.
-const RET_MIN_DIAS = 30;
-// Cada frase de "lo habitual" necesita sus propios días con dato: al menos 30
+// El retrato aparece a los 14 días, con lo habitual: es una descripción de
+// lo anotado, no una prueba. Lo demás tiene sus propios mínimos (tu semana,
+// 8 semanas; lo que suele ir junto, lo que ya pasó la prueba en "qué va
+// junto"; lo que fue cambiando, 120 días).
+const RET_MIN_DIAS = 14;
+// Cada frase de "lo habitual" necesita sus propios días con dato: al menos 14
 // y al menos la mitad del historial. Con un solo día con pensamientos anotado
-// de 60 se decía "lo que pensás es mayormente positivo".
+// de 60 se decía "lo que pensás es mayormente positivo". Antes eran al menos
+// 30: a los 30 días hacían falta sentimientos en los 30, y con 26 de 30 el
+// retrato no decía nada de lo que sentís.
 const retMinHabitual = (n) => Math.max(RET_MIN_DIAS, n / 2);
+// En "lo que fue cambiando", cada mitad necesita al menos 30 días con dato.
+const RET_CAMBIO_MIN_MITAD = 30;
 // Una rutina que se repite igual todas las semanas no deja ninguna variación
 // dentro de un mismo día de la semana. Para medir las diferencias se usa esa
 // variación con un piso de un cuarto de la de todos los días juntos; sin el
@@ -8790,7 +8904,7 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
         suma += om * (xB[w] / nB[w] - xA[w] / nA[w]); peso += om; vari += om * pw * (1 - pw);
         a += xA[w]; b += xB[w]; na += nA[w]; nb += nB[w];
       }
-      if (na < RET_MIN_DIAS || nb < RET_MIN_DIAS || !(peso > 0)) continue;
+      if (na < RET_CAMBIO_MIN_MITAD || nb < RET_CAMBIO_MIN_MITAD || !(peso > 0)) continue;
       let f = 1;
       for (const parte of [it.vals.slice(0, mid).filter((v) => v !== null), it.vals.slice(mid).filter((v) => v !== null)]) {
         const m = relMedia(parte);
@@ -8825,7 +8939,7 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
         suma += om * (medias[1][w] - medias[0][w]); peso += om; vari += om * ss / (A[w].length + B[w].length - 2);
         na += A[w].length; nb += B[w].length;
       }
-      if (na < RET_MIN_DIAS || nb < RET_MIN_DIAS || !(peso > 0)) continue;
+      if (na < RET_CAMBIO_MIN_MITAD || nb < RET_CAMBIO_MIN_MITAD || !(peso > 0)) continue;
       // Piso del desvío como en "tu semana": una serie que repite siempre lo
       // mismo dentro de cada mitad no deja variación, pero puede cambiar.
       const sdTodos = relDesvio(vals);
@@ -8892,7 +9006,8 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
 
 function calcularVocabulario(registros, fechas = null, dichas = null) {
   const n = registros.length;
-  if (n < VOCAB_MIN_DIAS) return null;
+  if (n < VOCAB_MIN_INVENTARIO) return null;
+  const completo = n >= VOCAB_MIN_DIAS;
 
   // ── Inventario de sentimientos (desde pairs) ──
   const sent = {};
@@ -8934,7 +9049,7 @@ function calcularVocabulario(registros, fechas = null, dichas = null) {
   if (inventario.length === 0 && !(rel && rel.cruces.length)) return null;
 
   // ── Rarezas: sentimientos que aparecieron 1-3 veces ──
-  const rarezas = inventario.filter((s) => s.dias <= 3);
+  const rarezas = completo ? inventario.filter((s) => s.dias <= 3) : [];
 
   // ── Espejos: asimetrías de registro (solo si son marcadas) ──
   const espejos = [];
@@ -8950,12 +9065,15 @@ function calcularVocabulario(registros, fechas = null, dichas = null) {
       espejos.push({ id, a, b, grado: ratio >= 2.5 ? "mucho" : ratio >= 1.9 ? "bastante" : "algo" });
     }
   };
-  parEspejo("erroresAciertos", "cErrores", "cAciertos");
-  parEspejo("mejora", "cIdeasMejoraMundo", "cIdeasMejoraSelf");
-  parEspejo("critica", "cCriticaMundo", "cDestacaBueno");
+  if (completo) {
+    parEspejo("erroresAciertos", "cErrores", "cAciertos");
+    parEspejo("mejora", "cIdeasMejoraMundo", "cIdeasMejoraSelf");
+    parEspejo("critica", "cCriticaMundo", "cDestacaBueno");
+  }
 
   return {
     n,
+    completo,
     inventario: inventario.slice(0, 12),
     diversidad,
     cruces: rel ? rel.cruces : [],
@@ -9398,8 +9516,9 @@ function pctTxt(parte, total) {
   return String(Math.round(p));
 }
 
+const PRED_MIN_DIAS = 28;
 function calcularPredictibilidad(scores, fechas, n) {
-  if (n < 28) return null;
+  if (n < PRED_MIN_DIAS) return null;
   const NOMBRES = ["C1 conciencia", "C2 pensamientos", "F1 fuerza", "F2 emociones", "M1 actividad", "M2 ganancias"];
   const H = 7;
   // Ventanas de backtest. Antes eran 4 fijas, todas dentro de los últimos 28
@@ -10494,7 +10613,7 @@ function correrAnalisisPro() {
   const stlResultados = n >= 30 ? calcularSTL(scores, n, fechas) : [];
 
   // Coherencia
-  const coherencia = calcularCoherencia(scores);
+  const coherencia = calcularCoherencia(scores, fechas);
 
   // Clustering
   const clustering = calcularClustering(scores, n, fechas);
@@ -10528,6 +10647,10 @@ function correrAnalisisPro() {
     if (t.estado === "confirmado" && relFin(t.efecto) && Math.abs(t.efecto) >= REL_VER_R) dichas.add([t.i, t.j].sort().join("-"));
   }
   const vocabulario = calcularVocabulario(registros, fechas, dichas);
+  let semanaAnterior = null;
+  try { semanaAnterior = calcularSemanaAnterior(registros, fechas); } catch (e) {
+    try { console.debug("[ciclos] semana: " + (e && e.message)); } catch {}
+  }
 
   // Tu retrato: junta lo anterior en palabras.
   let retrato = null;
@@ -10561,6 +10684,7 @@ function correrAnalisisPro() {
     predictibilidad,
     hmm,
     vocabulario,
+    semanaAnterior,
     retrato,
     tensiones,
     diario,
@@ -10663,9 +10787,9 @@ function renderRelaciones(r, P, NV) {
   const tieneLags = r.crossCorrs && r.crossCorrs.length > 0;
 
   let cuerpo = "";
-  if (!R || R.insuficiente) {
-    if (R && R.anotados) cuerpo += intro(T2.insuficiente(R.anotados, R.minimo));
-  } else {
+  // Si todavía faltan días, lo dice la lista de lo que se desbloquea: acá
+  // se repetía, y aparecía desde el primer día aunque no hubiera nada más.
+  if (R && !R.insuficiente) {
     const conds = R.condicional || [];
     const condVale = (t) => firme(t) && relFin(t.ra) && relFin(t.rb) && Math.abs(t.ra - t.rb) >= REL_VER_DIF;
     const dosR = (t) => `${t.ra.toFixed(2)} / ${t.rb.toFixed(2)}`;
@@ -10985,8 +11109,10 @@ function mostrarResultadosPro(r) {
       html += `<div class="pro-item pro-tension">${et} — ${P.tensionExplicaFuerza(tf.cuadrante)}</div>`;
     }
     html += "</div>";
-  } else if (r.coherencia && r.n >= 1 && !r.coherencia.estados?.length) {
-    // Sin estado: decirlo explícitamente en vez de no mostrar nada
+  } else if (r.coherencia && r.n >= 1) {
+    // Sin estado: decirlo explícitamente en vez de no mostrar nada. Antes,
+    // desde el día 7, solo se decía si ningún día anterior tenía estado: si
+    // otros lo tenían y el último era de transición, la sección desaparecía.
     html += `<div class="pro-section"><div class="pro-title">${P.secHoy}</div>`;
     html += `<div class="pro-item">${P.hoySinEstado}</div>`;
     html += "</div>";
@@ -11044,6 +11170,20 @@ function mostrarResultadosPro(r) {
       html += "</div>";
     }
 
+  }
+
+  // ── Tu semana y la anterior ──
+  if (r.semanaAnterior) {
+    const S = r.semanaAnterior;
+    const fila = (nombre, antes, ahora) => `<div class="pro-item"><strong>${nombre}</strong> · ${antes} → ${ahora}</div>`;
+    html += `<div class="pro-section"><div class="pro-title">${P.secSemana}</div>`;
+    html += intro(P.introSemana);
+    if (S.pos) html += fila(P.semPos, P.semPct(S.pos[0]), P.semPct(S.pos[1]));
+    if (S.sueno) html += fila(P.semSueno, P.semHoras(S.sueno[0]), P.semHoras(S.sueno[1]));
+    // Si un lado tiene menos días con sentimientos, se dice de cuántos.
+    const deCuantos = S.diasSent && S.diasSent[0] !== S.diasSent[1];
+    for (const s of S.sent || []) html += fila(sentLoc(s.nombre), P.semDias(s.dias[0], deCuantos ? S.diasSent[0] : null), P.semDias(s.dias[1], deCuantos ? S.diasSent[1] : null));
+    html += "</div>";
   }
 
   // ── Movimientos recientes ──
@@ -11312,7 +11452,9 @@ function mostrarResultadosPro(r) {
   if (r.vocabulario) {
     const vb = r.vocabulario;
     html += `<div class="pro-section"><div class="pro-title">${P.secVocabulario}</div>`;
-    html += intro(P.introVocabulario);
+    // Antes de los 20 días solo está lo que se repite: la presentación no
+    // promete lo que todavía no aparece.
+    html += intro(vb.completo === false ? P.introVocabularioInicio : P.introVocabulario);
 
     for (const s of vb.inventario) {
       const maxDias = vb.inventario[0]?.dias || 1;
@@ -11591,24 +11733,35 @@ function mostrarResultadosPro(r) {
   }
 
   // ── Se desbloquea con más días ──
+  // Cada mínimo es el que usa el cálculo, no uno aparte: antes la lista decía
+  // "relaciones entre variables: día 21" y el cálculo pedía 60, y no estaban
+  // el retrato ni la predictibilidad. Las relaciones cuentan días anotados,
+  // como su cálculo.
+  const relAnotados = r.relaciones && r.relaciones.insuficiente && Number.isFinite(r.relaciones.anotados) ? r.relaciones.anotados : null;
   const proximos = [
     { key: "coherencia", min: 7 },
-    { key: "predicciones", min: 14 },
-    { key: "vocabulario", min: VOCAB_MIN_DIAS },
+    { key: "vocabulario", min: VOCAB_MIN_INVENTARIO },
+    { key: "predicciones", min: MIN_DIAS_PREDICCION },
     { key: "tension", min: 14 },
+    { key: "semana", min: SEMANA_MIN_DIAS },
+    { key: "retrato", min: RET_MIN_DIAS },
     { key: "crosscorr", min: 21 },
+    { key: "predictibilidad", min: PRED_MIN_DIAS },
     { key: "stl", min: 30 },
     { key: "changepoints", min: 45 },
+    { key: "relaciones", min: REL_MIN_DIAS, n: relAnotados, falta: !r.relaciones || !!r.relaciones.insuficiente },
+    { key: "juntos", min: REL_MIN_DIAS },
     { key: "clustering", min: 60 },
     { key: "hmm", min: HMM_MIN_DIAS },
-  ].filter((p) => r.n < p.min);
+    { key: "variabilidad", min: CAMBIO_VAR_DIAS },
+  ].map((p) => ({ ...p, n: p.n ?? r.n })).filter((p) => (p.falta ?? true) && p.n < p.min);
   if (proximos.length > 0) {
     html += `<div class="pro-section pro-pending"><div class="pro-title">${P.secDesbloqueo}</div>`;
     for (const p of proximos) {
-      const pct = r.n / p.min;
+      const pct = p.n / p.min;
       const llenos = Math.round(pct * 12);
       const barra = "▪".repeat(llenos) + "·".repeat(12 - llenos);
-      html += `<div class="pro-item">${P.desbNombres[p.key]} <span class="pro-lag-tag" style="font-family:monospace">${barra}</span> ${P.desbProgreso(r.n, p.min)}</div>`;
+      html += `<div class="pro-item">${P.desbNombres[p.key]} <span class="pro-lag-tag" style="font-family:monospace">${barra}</span> ${P.desbProgreso(p.n, p.min)}</div>`;
     }
     html += "</div>";
   }
@@ -12106,6 +12259,8 @@ function exportarJSON() {
 //    eso también se borra.
 //  - Después de borrar se comprueba que se borró. Si el navegador no dejó,
 //    se dice, y no se recarga como si hubiera salido bien.
+//  - Los registros se borran al final: si el navegador no deja borrar lo
+//    demás, se para antes y los registros quedan.
 function empezarDeNuevo() {
   const t = T[idioma];
   const RESTO = [BIENV_KEY, EXPORT_KEY, GEO_KEY, PRO_CACHE_KEY];
@@ -12142,7 +12297,7 @@ function empezarDeNuevo() {
     alert(t.reinicioNoBorrado);
     return false;
   }
-  if (!borrar(["ciclos", ...RESTO])) return false;
+  if (!borrar(RESTO) || !borrar(["ciclos"])) return false;
   location.reload();
   return true;
 }
