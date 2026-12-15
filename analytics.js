@@ -659,7 +659,7 @@ function aplicarTraduccionesHTML() {
     if (val !== undefined && typeof val === "string") {
       if (key === "grafPairs") {
         el.innerHTML = val + "<br><span style=\"font-weight:normal;opacity:0.7;font-size:0.52rem\">" +
-          (idioma === "es" ? "marcá los 3 sentimientos más predominantes del día, de 1 a 3 en intensidad" : "mark the 3 most predominant feelings of the day, 1 to 3 in intensity") +
+          (idioma === "es" ? "marcá si tuviste algún sentimiento predominante, con un máximo de 3, y su intensidad de 1 a 3" : "mark if you had any predominant feeling, up to 3, and its intensity from 1 to 3") +
           "</span>";
       } else {
         el.textContent = val;
@@ -943,6 +943,37 @@ function horas(v) {
   const h = horasValidas(v);
   return h === null ? 0 : h;
 }
+// ── Sin dato no es cero ──
+// Al cargar un registro, lo que falta queda en 0: para las curvas el 0 es la
+// neutra. Pero leído como dato, ese 0 es "cero horas" o "ese día no pasó":
+// una semana sin anotar la actividad daba "8,0 h → 0,0 h" en "tu semana y la
+// anterior". normalizarRegistro anota en el registro, en "sinDato", las
+// respuestas que no traía; lo que describe las lee con esto, y las curvas
+// siguen leyendo el 0. Como va en el registro, sobrevive a guardar, exportar
+// e importar, y entra en la huella del análisis guardado.
+function sinDato(r, k) {
+  return !!r && Array.isArray(r.sinDato) && r.sinDato.includes(k);
+}
+// Una respuesta que se cuenta (un pensamiento, un acontecimiento, fuerza):
+// su número, o null si el registro no la traía.
+function respuestaNum(r, k) {
+  if (sinDato(r, k)) return null;
+  const x = r[k];
+  return x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x);
+}
+// Horas de actividad y de descanso de un día. Tampoco hay dato si ese día no
+// se contestó ninguna de las tres horas (el sueño queda vacío hasta que se
+// contesta). Un 0 en un día con las horas contestadas sigue siendo cero
+// horas. Lo que no se puede saber: el formulario guarda 0 si se contesta el
+// sueño y no se toca lo demás.
+function horasAnotadas(r, k) {
+  const h = horasValidas(r[k]);
+  if (k === "sueno" || h === null) return h;
+  if (sinDato(r, k)) return null;
+  if (h === 0 && horasValidas(r.sueno) === null && !(horasValidas(r.actividad) > 0) && !(horasValidas(r.descanso) > 0)) return null;
+  return h;
+}
+
 // ── Horas: la única función que decide si un valor es una cantidad de horas ──
 // Había cuatro validaciones de horas repartidas entre los dos archivos y cada
 // vez que arreglábamos una quedaba otra. Esta es la única; script.js también
@@ -4573,7 +4604,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "163"; // v163: estados detectados, origen en los trigramas del I Ching
+const PRO_CACHE_VERSION = "166"; // v166: respuestas sin dato guardadas en el registro; atracción, armonía y rechazo juntas; auditoría 32
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5339,15 +5370,16 @@ const TPRO = {
     secHoy: "estado de hoy",
     secMovimientos: "movimientos recientes",
     secSemana: "tu semana y la anterior",
-    introSemana: "Tus últimos 7 días al lado de los 7 anteriores.",
+    introSemana: "Los 7 días anteriores → tus últimos 7 días.",
     semPos: "pensamientos positivos",
     semSueno: "sueño",
     semPct: (x) => `${Math.round(x)}%`,
     semHoras: (x) => `${x.toFixed(1).replace(".", ",")} h`,
     semDias: (d, de) => (de ? `${d} de ${de} días` : `${d} ${d === 1 ? "día" : "días"}`),
     semCobertura: (k) => `${k} días de cada semana`,
-    semNinguno: "No hubo cambios entre las dos semanas.",
-    semOtros: { actividad: "actividad", descanso: "descanso", cMundo: "pensamientos sobre el mundo", fExp: "expansión" },
+    semNinguno: "No hubo diferencias para destacar entre las dos semanas.",
+    semTrio: (v) => v.map((x) => `${Math.round(x)}%`).join(" / "),
+    semOtros: { actividad: "actividad", descanso: "descanso", cMundo: "pensamientos sobre el mundo", fExp: "expansión", fAtr: "atracción", fArm: "armonía", fAvr: "rechazo" },
     introMovimientos: "Qué se movió en tus últimos días. Una línea por variable, con todo lo que el análisis detectó sobre ella.",
     movNinguno: "En tus últimos días no se detectaron cambios.",
     movTendencia: (dir, dias, delta) => `viene ${dir} (${dias} ${dias === 1 ? "día" : "días"}, ${delta} pts)`,
@@ -5833,15 +5865,16 @@ const TPRO = {
     secHoy: "today's state",
     secMovimientos: "recent movements",
     secSemana: "your week and the one before",
-    introSemana: "Your last 7 days next to the 7 before.",
+    introSemana: "The 7 days before → your last 7 days.",
     semPos: "positive thoughts",
     semSueno: "sleep",
     semPct: (x) => `${Math.round(x)}%`,
     semHoras: (x) => `${x.toFixed(1)} h`,
     semDias: (d, de) => (de ? `${d} of ${de} days` : `${d} ${d === 1 ? "day" : "days"}`),
     semCobertura: (k) => `${k} days of each week`,
-    semNinguno: "Nothing changed between the two weeks.",
-    semOtros: { actividad: "activity", descanso: "rest", cMundo: "thoughts about the world", fExp: "expansion" },
+    semNinguno: "No differences stood out between the two weeks.",
+    semTrio: (v) => v.map((x) => `${Math.round(x)}%`).join(" / "),
+    semOtros: { actividad: "activity", descanso: "rest", cMundo: "thoughts about the world", fExp: "expansion", fAtr: "attraction", fArm: "harmony", fAvr: "rejection" },
     introMovimientos: "What moved in your last few days. One line per variable, with everything the analysis found about it.",
     movNinguno: "No changes were detected in your recent days.",
     movTendencia: (dir, dias, delta) => `has been ${dir} (${dias} ${dias === 1 ? "day" : "days"}, ${delta} pts)`,
@@ -7504,6 +7537,24 @@ const VOCAB_LABELS_MAT = {
   mTerminar: "terminar", mNuevo: "nuevo", mTerminado: "terminado",
   mEsforzado: "esfuerzo", mInercia: "inercia", mRelajado: "relajación",
 };
+// "Creación" y "cierre" se guardaban antes como "nuevo" y "terminado": son la
+// misma respuesta con otro nombre. Al cargar un registro viejo, el valor se
+// copia al nombre actual y el viejo también queda. Leídos como dos respuestas,
+// el mismo acontecimiento salía dos veces ("creación" y "nuevo", cada uno en
+// su línea y cada uno con su prueba), o como un cambio que no hubo ("nuevo ·
+// 7 días → 0 días") cuando solo había cambiado el nombre del campo. Cada
+// acontecimiento se lee una vez, con su nombre actual, y vale lo que diga
+// cualquiera de los dos campos (como en las curvas).
+const VOCAB_MAT_VIEJOS = { mCreacion: "mNuevo", mCierre: "mTerminado" };
+const VOCAB_MAT_CLAVES = Object.keys(VOCAB_LABELS_MAT).filter((k) => !Object.values(VOCAB_MAT_VIEJOS).includes(k));
+function vocMat(r, k) {
+  const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
+  if (sinDato(r, k)) return null;
+  const v = num(r[k]), viejo = VOCAB_MAT_VIEJOS[k];
+  if (!viejo) return v;
+  const w = num(r[viejo]);
+  return v > 0 || w === null ? v : Math.min(3, Math.max(0, w));
+}
 
 // ══════════════════════════════════════════════════════════════════════════
 // ANÁLISIS DEL DIARIO
@@ -8421,11 +8472,11 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
       return 0;
     }));
   }
-  for (const k of Object.keys(VOCAB_LABELS_COG)) respuesta(k, "cog", registros.map((r) => num(r[k])));
-  for (const k of Object.keys(VOCAB_LABELS_MAT)) respuesta(k, "mat", registros.map((r) => num(r[k])));
-  for (const k of VOCAB_FUE) respuesta(k, "fue", registros.map((r) => num(r[k])));
+  for (const k of Object.keys(VOCAB_LABELS_COG)) respuesta(k, "cog", registros.map((r) => respuestaNum(r, k)));
+  for (const k of VOCAB_MAT_CLAVES) respuesta(k, "mat", registros.map((r) => vocMat(r, k)));
+  for (const k of VOCAB_FUE) respuesta(k, "fue", registros.map((r) => respuestaNum(r, k)));
   for (const k of VOCAB_PCT) cantidad(k, "pct", registros.map((r) => pctConDato(r, k)));
-  for (const k of VOCAB_HORAS) cantidad(k, "horas", registros.map((r) => horasValidas(r[k])));
+  for (const k of VOCAB_HORAS) cantidad(k, "horas", registros.map((r) => horasAnotadas(r, k)));
   if (items.length < 2) return { cruces: [], pruebas: 0, descartados: 0 };
 
   const dowReg = registros.map((_, i) => (conFechas ? new Date(fechas[i]).getDay() : i % 7));
@@ -8547,17 +8598,26 @@ function calcularRelacionesItems(registros, fechas = null, dichas = null) {
 // más frecuentes; los días se cuentan sobre los días con algún sentimiento
 // anotado en los dos lados.
 // Lo que no cambió no se muestra (tal como se ve: "70% → 70%" o "8,9 h → 8,9
-// h" tampoco); si no cambió nada, se dice.
+// h" tampoco). Si no queda nada para mostrar, se dice que no hubo diferencias
+// para destacar, no que no hubo cambios: hay cambios que no se miran (la
+// intensidad) y otros que no llegan al mínimo.
 // Del resto de las respuestas (actividad, descanso, cuánto pensás en el
-// mundo, expansión, cada pensamiento y cada acontecimiento) se muestran solo
-// las 3 que más cambiaron, y solo si cambiaron al menos 1 hora, 10 puntos o
-// 2 días; para elegir entre ellas, cada cambio se mide en esas unidades.
+// mundo, expansión, atracción-armonía-rechazo, fuerza, impotencia, cada
+// pensamiento y cada acontecimiento) se muestran solo las 3 que más
+// cambiaron, y solo si cambiaron al menos 1 hora, 10 puntos o 2 días; para
+// elegir entre ellas, cada cambio se mide en esas unidades. Atracción,
+// armonía y rechazo se reparten un mismo total y se leen juntas: la armonía
+// puede bajar 30 puntos hacia la atracción, hacia el rechazo o hacia las
+// dos, y son tres cosas distintas. Van en una sola fila, con las tres antes
+// y después, y cuentan como una respuesta; su cambio son los puntos que
+// pasaron de una a otra.
 const SEMANA_MIN_LADO = 4;
 const SEMANA_MIN_DATO = 3;
 const SEMANA_MAX_SENT = 4;
 const SEMANA_MAX_OTROS = 3;
 const SEMANA_OTROS_HORAS = ["actividad", "descanso"]; // 1 hora
 const SEMANA_OTROS_PCT = ["cMundo", "fExp"]; // 10 puntos
+const SEMANA_OTROS_TRIO = ["fAtr", "fArm", "fAvr"]; // 10 puntos entre las tres; una sola fila
 // Con un registro por día, la primera vez que hay 4 días en los 7 anteriores.
 const SEMANA_MIN_DIAS = 7 + SEMANA_MIN_LADO;
 function calcularSemanaAnterior(registros, fechas) {
@@ -8599,19 +8659,24 @@ function calcularSemanaAnterior(registros, fechas) {
   }
   // El resto de las respuestas: solo lo que más cambió.
   const otros = [];
-  for (const k of SEMANA_OTROS_HORAS) { const x = par((r) => horasValidas(r[k])); if (x) otros.push({ tipo: "horas", clave: k, ...x, cambio: Math.abs(x.v[1] - x.v[0]) }); }
-  for (const k of SEMANA_OTROS_PCT) { const x = par((r) => pctConDato(r, k)); if (x) otros.push({ tipo: "pct", clave: k, ...x, cambio: Math.abs(x.v[1] - x.v[0]) / 10 }); }
-  const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
-  for (const [grupo, etiquetas] of [["cog", VOCAB_LABELS_COG], ["mat", VOCAB_LABELS_MAT]]) for (const k of Object.keys(etiquetas)) {
-    const x = lados.map((l) => l.map((r) => (r ? num(r[k]) : null)));
+  for (const k of SEMANA_OTROS_HORAS) { const x = par((r) => horasAnotadas(r, k)); if (x) otros.push({ tipo: "horas", clave: k, ...x, cambio: Math.abs(x.v[1] - x.v[0]) }); }
+  const pct = (k) => { const x = par((r) => pctConDato(r, k)); return x ? { tipo: "pct", clave: k, ...x, cambio: Math.abs(x.v[1] - x.v[0]) / 10 } : null; };
+  for (const k of SEMANA_OTROS_PCT) { const x = pct(k); if (x) otros.push(x); }
+  const trio = SEMANA_OTROS_TRIO.map((k) => par((r) => pctConDato(r, k)));
+  if (trio.every(Boolean)) {
+    const pasaron = trio.reduce((s, x) => s + Math.abs(x.v[1] - x.v[0]), 0) / 2; // puntos que pasaron de una a otra
+    otros.push({ tipo: "trio", clave: "trio", v: [0, 1].map((lado) => trio.map((x) => x.v[lado])), dias: Math.min(...trio.map((x) => x.dias)), cambio: pasaron / 10 });
+  }
+  for (const [grupo, claves] of [["cog", Object.keys(VOCAB_LABELS_COG)], ["mat", VOCAB_MAT_CLAVES], ["fue", VOCAB_FUE]]) for (const k of claves) {
+    const x = lados.map((l) => l.map((r) => (r ? (grupo === "mat" ? vocMat(r, k) : respuestaNum(r, k)) : null)));
     const kd = [0, 1, 2, 3, 4, 5, 6].filter((w) => x[0][w] !== null && x[1][w] !== null);
     if (kd.length < SEMANA_MIN_DATO) continue;
     const d = x.map((l) => kd.filter((w) => l[w] > 0).length);
     otros.push({ tipo: grupo, clave: k, d, dias: kd.length, cambio: Math.abs(d[1] - d[0]) / 2 });
   }
   const cambios = otros.filter((o) => o.cambio >= 1).sort((x, y) => y.cambio - x.cambio).slice(0, SEMANA_MAX_OTROS);
-  // Sin ningún dato para comparar, no hay sección; con datos y sin cambios,
-  // la sección dice que no hubo cambios.
+  // Sin ningún dato para comparar, no hay sección; con datos y sin nada
+  // para mostrar, la sección dice que no hubo diferencias para destacar.
   if (!pos && !sueno && ks.length < SEMANA_MIN_DATO && !otros.length) return null;
   const cambio = (x, f) => (x && f(x.v[0]) !== f(x.v[1]) ? x : null);
   return {
@@ -8683,7 +8748,7 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
   if (n < RET_MIN_DIAS || !fechas || fechas.length !== n) return null;
   const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
   const dow = fechas.map((f) => new Date(f).getDay());
-  const valorQ = (r, k) => (VOCAB_HORAS.includes(k) ? horasValidas(r[k]) : pctConDato(r, k));
+  const valorQ = (r, k) => (VOCAB_HORAS.includes(k) ? horasAnotadas(r, k) : pctConDato(r, k));
   const minHabitual = retMinHabitual(n);
 
   // Respuestas que se cuentan por días: sentimientos, pensamientos,
@@ -8698,9 +8763,9 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
   for (const [a, b] of PAIRS_NAMES) for (const nom of [a, b]) {
     presencia.push({ key: nom, tipo: "sent", vals: sentDe.map((x) => (x.size ? (x.has(nom) ? 1 : 0) : null)) });
   }
-  for (const k of Object.keys(VOCAB_LABELS_COG)) presencia.push({ key: k, tipo: "cog", vals: registros.map((r) => { const v = num(r[k]); return v === null ? null : v > 0 ? 1 : 0; }) });
-  for (const k of Object.keys(VOCAB_LABELS_MAT)) presencia.push({ key: k, tipo: "mat", vals: registros.map((r) => { const v = num(r[k]); return v === null ? null : v > 0 ? 1 : 0; }) });
-  for (const k of VOCAB_FUE) presencia.push({ key: k, tipo: "fue", vals: registros.map((r) => { const v = num(r[k]); return v === null ? null : v > 0 ? 1 : 0; }) });
+  for (const k of Object.keys(VOCAB_LABELS_COG)) presencia.push({ key: k, tipo: "cog", vals: registros.map((r) => { const v = respuestaNum(r, k); return v === null ? null : v > 0 ? 1 : 0; }) });
+  for (const k of VOCAB_MAT_CLAVES) presencia.push({ key: k, tipo: "mat", vals: registros.map((r) => { const v = vocMat(r, k); return v === null ? null : v > 0 ? 1 : 0; }) });
+  for (const k of VOCAB_FUE) presencia.push({ key: k, tipo: "fue", vals: registros.map((r) => { const v = respuestaNum(r, k); return v === null ? null : v > 0 ? 1 : 0; }) });
   for (const it of presencia) {
     it.conDato = it.vals.filter((v) => v !== null).length;
     it.dias = it.vals.filter((v) => v === 1).length;
@@ -11641,8 +11706,9 @@ function mostrarResultadosPro(r) {
     for (const o of S.otros || []) {
       if (o.tipo === "horas") html += fila(P.semOtros[o.clave], P.semHoras(o.v[0]), P.semHoras(o.v[1]), cobertura(o));
       else if (o.tipo === "pct") html += fila(P.semOtros[o.clave], P.semPct(o.v[0]), P.semPct(o.v[1]), cobertura(o));
+      else if (o.tipo === "trio") html += fila(SEMANA_OTROS_TRIO.map((k) => P.semOtros[k]).join(" / "), P.semTrio(o.v[0]), P.semTrio(o.v[1]), cobertura(o));
       else {
-        const nombre = (o.tipo === "cog" ? P.vocCogLabels : P.vocMatLabels)[o.clave] || o.clave, deO = o.dias < 7 ? o.dias : null;
+        const nombre = (o.tipo === "cog" ? P.vocCogLabels : o.tipo === "fue" ? P.vocFueLabels : P.vocMatLabels)[o.clave] || o.clave, deO = o.dias < 7 ? o.dias : null;
         html += fila(nombre, P.semDias(o.d[0], deO), P.semDias(o.d[1], deO));
       }
     }
@@ -12416,7 +12482,9 @@ function exportarCSV() {
     "ts","tipo"
   ];
   const encabezados = COLS.join(",");
-  const filas = registros.map((r) => COLS.map((k) => csvField(r[k] ?? "")).join(","));
+  // Una respuesta que el registro no traía sale vacía, no como 0: al
+  // importar la planilla vuelve a quedar sin dato.
+  const filas = registros.map((r) => COLS.map((k) => csvField(sinDato(r, k) ? "" : (r[k] ?? ""))).join(","));
   const blob = new Blob([[encabezados, ...filas].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

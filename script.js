@@ -742,7 +742,13 @@ function guardarDia() {
     // Conservar el timestamp original
     entry.ts = editandoTs;
     const idx = registros.findIndex((r) => r.ts === editandoTs);
-    if (idx >= 0) registros[idx] = entry;
+    if (idx >= 0) {
+      // Lo que el registro no traía sigue sin dato si al editar quedó en 0:
+      // abrir y guardar sin tocar no convierte una ausencia en una respuesta.
+      const faltaban = respuestasSinDato(registros[idx]).filter((k) => !(Number(entry[k]) > 0));
+      if (faltaban.length) entry.sinDato = faltaban;
+      registros[idx] = entry;
+    }
     else registros.push(entry);
     if (!guardarRegistros(registros)) return;
     const msg = document.getElementById("savedMsg");
@@ -1141,6 +1147,34 @@ const DEFAULTS_ESP = {
   origen: null,
 };
 
+// ── Respuestas sin dato ──
+// Al cargar un registro, lo que falta se completa con 0: para las curvas es
+// la neutra. Pero un 0 de relleno no es una respuesta: leído como dato, una
+// semana sin la actividad anotada era "8,0 h → 0,0 h", y un pensamiento que
+// no estaba en el registro, "7 días → 0 días". Las respuestas que el registro
+// no traía se anotan en el propio registro, en "sinDato", y así sobreviven a
+// guardar, exportar e importar (antes se anotaban aparte, en memoria, y se
+// perdían al guardar lo importado de una planilla). Las curvas no lo miran:
+// siguen leyendo el 0. Un registro guardado desde el formulario trae todas
+// sus respuestas, así que no lleva "sinDato".
+const CLAVES_RESPUESTA = [
+  ...Object.keys(DEFAULTS_DIA).filter((k) => !["pairs", "sueno", "mNuevo", "mTerminado"].includes(k)),
+  "mCreacion", "mCierre", "mSanacion", "mDano",
+];
+// "Creación" y "cierre" pueden estar con su nombre viejo.
+const CLAVES_VIEJAS = { mCreacion: "mNuevo", mCierre: "mTerminado" };
+function respuestasSinDato(r) {
+  if (!r || r.tipo === "espontaneo") return [];
+  const vacio = (k) => {
+    const v = r[k];
+    return v === undefined || v === null || v === "" || ((k === "actividad" || k === "descanso") && horasValidas(v) === null);
+  };
+  // Lo ya anotado se mantiene mientras el valor siga siendo el 0 de relleno.
+  const anotado = Array.isArray(r.sinDato) ? r.sinDato : [];
+  return CLAVES_RESPUESTA.filter((k) =>
+    (anotado.includes(k) && !(Number(r[k]) > 0)) || (vacio(k) && !(CLAVES_VIEJAS[k] && !vacio(CLAVES_VIEJAS[k]))));
+}
+
 function normalizarRegistro(r) {
   const defaults = r.tipo === "espontaneo" ? DEFAULTS_ESP : DEFAULTS_DIA;
   const out = { ...defaults, ...r };
@@ -1308,6 +1342,12 @@ function normalizarRegistro(r) {
   out.actividad = horasValidas(out.actividad) ?? 0;
   out.descanso = horasValidas(out.descanso) ?? 0;
 
+  // Qué respuestas no traía el registro (ver respuestasSinDato). Se mira el
+  // registro crudo: en `out` ya están los ceros de relleno.
+  const faltan = respuestasSinDato(r);
+  if (faltan.length) out.sinDato = faltan;
+  else delete out.sinDato;
+
   return out;
 }
 
@@ -1324,7 +1364,11 @@ function canonizarRegistro(v) {
   return v;
 }
 function firmaRegistro(r) {
-  return JSON.stringify(canonizarRegistro(r));
+  // "sinDato" no es parte de la identidad del registro: una planilla
+  // exportada antes de que existiera trae un 0 donde ahora hay una marca, y
+  // es el mismo registro. Sin esto, volver a importarla lo duplicaba.
+  const { sinDato, ...resto } = r && typeof r === "object" && !Array.isArray(r) ? r : {};
+  return JSON.stringify(canonizarRegistro(r && typeof r === "object" && !Array.isArray(r) ? resto : r));
 }
 
 function importarDatos(event) {
