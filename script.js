@@ -284,8 +284,8 @@ function refreshPairVisual(div, i) {
     b.style.background = active ? "#2a1515" : "";
   });
   const names = div.querySelectorAll(".pair-header .pair-name");
-  if (names[0]) names[0].style.color = state.pairs[i].a > 0 ? "var(--c1)" : "var(--dim)";
-  if (names[1]) names[1].style.color = state.pairs[i].b > 0 ? "var(--f1)" : "var(--dim)";
+  if (names[0]) names[0].style.color = state.pairs[i].a > 0 ? "var(--c1)" : "var(--text)";
+  if (names[1]) names[1].style.color = state.pairs[i].b > 0 ? "var(--f1)" : "var(--text)";
   // Badge lado a
   const badgeA = div.querySelector(".slot-badge-a");
   if (badgeA) {

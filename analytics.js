@@ -102,6 +102,7 @@ const T = {
     descansoLabel: "Descanso",
     // ── Página principal ──────────────────────────────────────────────────
     autorLibro: "Sabiduría Globalizada del s.XXI",
+    subtitulo: "Bienvenido a tu diario personal",
     aviso: "✱ Marcá solo lo más destacado. En escalas 1–3: 1 es leve, 3 es intenso.",
     tituloC: "Conciencia",
     sectionSubC: "C · pensamiento",
@@ -401,6 +402,7 @@ const T = {
     descansoLabel: "Rest",
     // ── Main page ─────────────────────────────────────────────────────────
     autorLibro: "Globalized Wisdom of the XXI Century",
+    subtitulo: "Welcome to your personal journal",
     aviso: "✱ Mark only the most notable. Scales 1–3: 1 is mild, 3 is intense.",
     tituloC: "Consciousness",
     sectionSubC: "C · thought",
@@ -4604,7 +4606,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "166"; // v166: respuestas sin dato guardadas en el registro; atracción, armonía y rechazo juntas; auditoría 32
+const PRO_CACHE_VERSION = "167"; // v167: pantalla principal: subtítulo, colores de los textos, botón de planilla
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
