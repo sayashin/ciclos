@@ -4606,7 +4606,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "167"; // v167: pantalla principal: subtítulo, colores de los textos, botón de planilla
+const PRO_CACHE_VERSION = "170"; // v170: el retrato no muestra "lo que fue cambiando" si no cambió nada
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
@@ -5380,7 +5380,7 @@ const TPRO = {
     semDias: (d, de) => (de ? `${d} de ${de} días` : `${d} ${d === 1 ? "día" : "días"}`),
     semCobertura: (k) => `${k} días de cada semana`,
     semNinguno: "No hubo diferencias para destacar entre las dos semanas.",
-    semTrio: (v) => v.map((x) => `${Math.round(x)}%`).join(" / "),
+    semTrio: (v) => semTrioPct(v).map((x) => `${x}%`).join(" / "),
     semOtros: { actividad: "actividad", descanso: "descanso", cMundo: "pensamientos sobre el mundo", fExp: "expansión", fAtr: "atracción", fArm: "armonía", fAvr: "rechazo" },
     introMovimientos: "Qué se movió en tus últimos días. Una línea por variable, con todo lo que el análisis detectó sobre ella.",
     movNinguno: "En tus últimos días no se detectaron cambios.",
@@ -5797,7 +5797,7 @@ const TPRO = {
         }[p.como];
       }).join(", ")}.`,
       // Lo que fue cambiando.
-      igual: "Lo que más anotás es lo mismo al principio de tu historial que ahora.",
+      igual: "Lo que más anotás sigue siendo lo mismo.",
       empieza: (l) => `En la segunda mitad empezás a anotar ${TPRO.es.ret.y(l)}, que antes no anotabas.`,
       deja: (l) => `En la segunda mitad dejás de anotar ${TPRO.es.ret.y(l)}.`,
       mas: (l) => `En la segunda mitad anotás más seguido ${TPRO.es.ret.y(l)}.`,
@@ -5813,6 +5813,7 @@ const TPRO = {
       mejora: (a, b, g) => `Ideas de mejora: del mundo ${a} días, propias ${b} — tu impulso de mejora apunta ${g} ${a > b ? "hacia afuera que hacia adentro" : "hacia adentro que hacia afuera"}.`,
       critica: (a, b, g) => `Crítica al mundo ${a} días vs destacar lo bueno ${b} — tu mirada al mundo registra ${g} ${a > b ? "lo criticable que lo bueno" : "lo bueno que lo criticable"}.`,
     },
+    vocEspejoDias: (k) => `${k} días con las dos respuestas`,
     vocRarezas: "rarezas — aparecieron pocas veces",
 
     // ── Desbloqueos ──
@@ -5875,7 +5876,7 @@ const TPRO = {
     semDias: (d, de) => (de ? `${d} of ${de} days` : `${d} ${d === 1 ? "day" : "days"}`),
     semCobertura: (k) => `${k} days of each week`,
     semNinguno: "No differences stood out between the two weeks.",
-    semTrio: (v) => v.map((x) => `${Math.round(x)}%`).join(" / "),
+    semTrio: (v) => semTrioPct(v).map((x) => `${x}%`).join(" / "),
     semOtros: { actividad: "activity", descanso: "rest", cMundo: "thoughts about the world", fExp: "expansion", fAtr: "attraction", fArm: "harmony", fAvr: "rejection" },
     introMovimientos: "What moved in your last few days. One line per variable, with everything the analysis found about it.",
     movNinguno: "No changes were detected in your recent days.",
@@ -6255,7 +6256,7 @@ const TPRO = {
           nunca: `${yy}you never log ${p.b}`, casiNunca: `${yy}you hardly ever log ${p.b}`, menos: `${yy}you log ${p.b} less than on other days`,
         }[p.como];
       }).join(", ")}.`,
-      igual: "What you log most is the same at the start of your history as now.",
+      igual: "What you log most is still the same.",
       empieza: (l) => `In the second half you start logging ${TPRO.en.ret.y(l)}, which you didn't log before.`,
       deja: (l) => `In the second half you stop logging ${TPRO.en.ret.y(l)}.`,
       mas: (l) => `In the second half you log ${TPRO.en.ret.y(l)} more often.`,
@@ -6268,6 +6269,7 @@ const TPRO = {
       mejora: (a, b, g) => `Improvement ideas: about the world ${a} days, about yourself ${b} — your drive to improve points ${g} ${a > b ? "outward than inward" : "inward than outward"}.`,
       critica: (a, b, g) => `Criticism of the world ${a} days vs noticing the good ${b} — your gaze records ${g} ${a > b ? "of the criticizable than the good" : "of the good than the criticizable"}.`,
     },
+    vocEspejoDias: (k) => `${k} days with both answers`,
     vocRarezas: "rarities — appeared few times",
 
     desbNombres: {
@@ -7545,17 +7547,20 @@ const VOCAB_LABELS_MAT = {
 // el mismo acontecimiento salía dos veces ("creación" y "nuevo", cada uno en
 // su línea y cada uno con su prueba), o como un cambio que no hubo ("nuevo ·
 // 7 días → 0 días") cuando solo había cambiado el nombre del campo. Cada
-// acontecimiento se lee una vez, con su nombre actual, y vale lo que diga
-// cualquiera de los dos campos (como en las curvas).
+// acontecimiento se lee una vez, con su nombre actual. Si el campo actual
+// está, vale lo que diga, el 0 incluido (puede ser una corrección hecha a
+// propósito); si no está, vale el viejo. Es la misma regla de la curva M2:
+// antes acá valía cualquiera de los dos, y un registro con el actual en 0 y
+// el viejo en 3 contaba como acontecimiento acá y no en la curva.
 const VOCAB_MAT_VIEJOS = { mCreacion: "mNuevo", mCierre: "mTerminado" };
 const VOCAB_MAT_CLAVES = Object.keys(VOCAB_LABELS_MAT).filter((k) => !Object.values(VOCAB_MAT_VIEJOS).includes(k));
 function vocMat(r, k) {
   const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
   if (sinDato(r, k)) return null;
   const v = num(r[k]), viejo = VOCAB_MAT_VIEJOS[k];
-  if (!viejo) return v;
+  if (v !== null || !viejo) return v;
   const w = num(r[viejo]);
-  return v > 0 || w === null ? v : Math.min(3, Math.max(0, w));
+  return w === null ? null : Math.min(3, Math.max(0, w));
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -8620,6 +8625,18 @@ const SEMANA_MAX_OTROS = 3;
 const SEMANA_OTROS_HORAS = ["actividad", "descanso"]; // 1 hora
 const SEMANA_OTROS_PCT = ["cMundo", "fExp"]; // 10 puntos
 const SEMANA_OTROS_TRIO = ["fAtr", "fArm", "fAvr"]; // 10 puntos entre las tres; una sola fila
+const SEMANA_EPS = 1e-9; // margen para los decimales de la cuenta
+// Tres porcentajes enteros que suman lo mismo que los originales. Redondeando
+// cada uno por su lado, "17,5 / 76,5 / 6" salía "18% / 77% / 6%", que suma
+// 101. Se baja cada uno al entero y los puntos que faltan van a los de
+// mayor decimal. Solo para mostrar: las cuentas usan todos los decimales.
+function semTrioPct(v) {
+  const r = v.map((x) => Math.floor(x));
+  let faltan = Math.round(v.reduce((s, x) => s + x, 0)) - r.reduce((s, x) => s + x, 0);
+  const orden = v.map((x, i) => [x - r[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of orden) { if (faltan <= 0) break; r[i]++; faltan--; }
+  return r;
+}
 // Con un registro por día, la primera vez que hay 4 días en los 7 anteriores.
 const SEMANA_MIN_DIAS = 7 + SEMANA_MIN_LADO;
 function calcularSemanaAnterior(registros, fechas) {
@@ -8676,7 +8693,10 @@ function calcularSemanaAnterior(registros, fechas) {
     const d = x.map((l) => kd.filter((w) => l[w] > 0).length);
     otros.push({ tipo: grupo, clave: k, d, dias: kd.length, cambio: Math.abs(d[1] - d[0]) / 2 });
   }
-  const cambios = otros.filter((o) => o.cambio >= 1).sort((x, y) => y.cambio - x.cambio).slice(0, SEMANA_MAX_OTROS);
+  // "Al menos 10 puntos" incluye los 10 justos. La cuenta con decimales
+  // puede dar 9,999999999999998 para un cambio de 10 exactos (30% → 20% con
+  // promedios de 7 días), y la fila se perdía.
+  const cambios = otros.filter((o) => o.cambio >= 1 - SEMANA_EPS).sort((x, y) => y.cambio - x.cambio).slice(0, SEMANA_MAX_OTROS);
   // Sin ningún dato para comparar, no hay sección; con datos y sin nada
   // para mostrar, la sección dice que no hubo diferencias para destacar.
   if (!pos && !sueno && ks.length < SEMANA_MIN_DATO && !otros.length) return null;
@@ -9133,7 +9153,10 @@ function calcularRetrato(registros, fechas, vocabulario, relaciones) {
       menos: de((t) => t.a > 0 && t.b > 0 && !t.sube),
       cant,
     };
-    if (igual || pasan.length || cant.length) cambio = c;
+    // Solo hay párrafo si algo cambió. "Lo que más anotás sigue siendo lo
+    // mismo" es un cierre, no un cambio: sola, bajo el título "lo que fue
+    // cambiando", decía que no cambió nada.
+    if (pasan.length || cant.length) cambio = c;
   }
 
   const hayHabitual = (habitual.sent && habitual.sent.length) || habitual.pos || habitual.cog.length;
@@ -9192,16 +9215,23 @@ function calcularVocabulario(registros, fechas = null, dichas = null) {
 
   // ── Espejos: asimetrías de registro (solo si son marcadas) ──
   const espejos = [];
-  const diasCon = (campo) => registros.filter((r) => (r[campo] || 0) > 0).length;
+  // Cada par se cuenta en los días que tienen las dos respuestas: un día al
+  // que le falta una no dice nada del par. Antes cada respuesta se contaba
+  // en todos los días: con 21 días de errores y la columna de aciertos
+  // ausente salía "errores en 21 días y aciertos en 0", y con aciertos en
+  // solo 6 de esos días, "21 y 6" cuando en esos 6 días eran 6 y 6. Hacen
+  // falta tantos días con las dos respuestas como días pide la sección.
   // El corte en exactamente 2× era un acantilado: al pasar de 2.0 a 1.9 la
   // frase desaparecía de golpe. Ahora entra desde 1.5× y el texto gradúa
   // cuánto pesa la asimetría, así cambia de tono en vez de esfumarse.
   const parEspejo = (id, cA, cB) => {
-    const a = diasCon(cA), b = diasCon(cB);
+    const pares = registros.map((r) => [respuestaNum(r, cA), respuestaNum(r, cB)]).filter(([x, y]) => x !== null && y !== null);
+    if (pares.length < VOCAB_MIN_DIAS) return;
+    const a = pares.filter(([x]) => x > 0).length, b = pares.filter(([, y]) => y > 0).length;
     const menor = Math.max(1, Math.min(a, b));
     const ratio = Math.max(a, b) / menor;
     if (a + b >= 8 && ratio >= 1.5) {
-      espejos.push({ id, a, b, grado: ratio >= 2.5 ? "mucho" : ratio >= 1.9 ? "bastante" : "algo" });
+      espejos.push({ id, a, b, dias: pares.length, grado: ratio >= 2.5 ? "mucho" : ratio >= 1.9 ? "bastante" : "algo" });
     }
   };
   if (completo) {
@@ -11174,12 +11204,17 @@ function renderRetrato(r, P) {
   const C = R.cambio;
   if (C) {
     const n = (l) => l.map((x) => etiq(x.key, x.tipo));
-    const fr = [C.igual ? RT.igual : ""];
+    const fr = [];
     if (C.empieza.length) fr.push(RT.empieza(n(C.empieza)));
     if (C.deja.length) fr.push(RT.deja(n(C.deja)));
     if (C.mas.length) fr.push(RT.mas(n(C.mas)));
     if (C.menos.length) fr.push(RT.menos(n(C.menos)));
     if (C.cant && C.cant.length) fr.push(RT.cant(C.cant));
+    // Al final: mira solo las 5 respuestas que más se anotan, así que puede
+    // ser cierta junto con un cambio en otra. Primero sonaba a desmentida de
+    // lo que venía después ("lo que más anotás es lo mismo… en la segunda
+    // mitad empezás a anotar ideas de mejora propia"); al final cierra.
+    if (C.igual) fr.push(RT.igual);
     h += bloque(RT.cambio, fr);
   }
   return h ? `<div class="pro-section"><div class="pro-title">${P.secRetrato}</div>${h}</div>` : "";
@@ -11618,7 +11653,9 @@ function mostrarResultadosPro(r) {
 
     for (const e of vb.espejos) {
       const grado = P.vocGrado[e.grado] || P.vocGrado.bastante;
-      const txt = typeof e === "string" ? e : (P.vocEspejos[e.id] ? P.vocEspejos[e.id](e.a, e.b, grado) : "");
+      let txt = typeof e === "string" ? e : (P.vocEspejos[e.id] ? P.vocEspejos[e.id](e.a, e.b, grado) : "");
+      // Si no todos los días tienen las dos respuestas, se dice cuántos.
+      if (txt && e.dias && e.dias < vb.n) txt += ` (${P.vocEspejoDias(e.dias)})`;
       if (txt) html += `<div class="pro-item"><em>${txt}</em></div>`;
     }
 
@@ -12485,8 +12522,12 @@ function exportarCSV() {
   ];
   const encabezados = COLS.join(",");
   // Una respuesta que el registro no traía sale vacía, no como 0: al
-  // importar la planilla vuelve a quedar sin dato.
-  const filas = registros.map((r) => COLS.map((k) => csvField(sinDato(r, k) ? "" : (r[k] ?? ""))).join(","));
+  // importar la planilla vuelve a quedar sin dato. Y con ella, su nombre
+  // viejo: "creación" salía vacía pero "nuevo" salía con su 0 de relleno, y
+  // al importar ese 0 se leía como una respuesta ("7 días → 0 días").
+  const actualDe = Object.fromEntries(Object.entries(VOCAB_MAT_VIEJOS).map(([actual, viejo]) => [viejo, actual]));
+  const sinCelda = (r, k) => sinDato(r, k) || (!!actualDe[k] && sinDato(r, actualDe[k]) && !(Number(r[k]) > 0));
+  const filas = registros.map((r) => COLS.map((k) => csvField(sinCelda(r, k) ? "" : (r[k] ?? ""))).join(","));
   const blob = new Blob([[encabezados, ...filas].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

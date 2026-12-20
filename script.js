@@ -1161,8 +1161,13 @@ const CLAVES_RESPUESTA = [
   ...Object.keys(DEFAULTS_DIA).filter((k) => !["pairs", "sueno", "mNuevo", "mTerminado"].includes(k)),
   "mCreacion", "mCierre", "mSanacion", "mDano",
 ];
-// "Creación" y "cierre" pueden estar con su nombre viejo.
-const CLAVES_VIEJAS = { mCreacion: "mNuevo", mCierre: "mTerminado" };
+// Respuestas que pueden estar con un nombre viejo: si el viejo está, la
+// respuesta está. "Creación" y "cierre" eran "nuevo" y "terminado"; "tu salud
+// mejoró / empeoró" era una sola respuesta, mSalud (+1, 0, −1). Sin esto, un
+// mSalud viejo de +1 se traducía a "tu salud mejoró" y a la vez se anotaba
+// como sin dato: la planilla salía con la celda vacía y, al importarla, el
+// dato se perdía.
+const CLAVES_VIEJAS = { mCreacion: "mNuevo", mCierre: "mTerminado", mSaludPlus: "mSalud", mSaludMinus: "mSalud" };
 function respuestasSinDato(r) {
   if (!r || r.tipo === "espontaneo") return [];
   const vacio = (k) => {
