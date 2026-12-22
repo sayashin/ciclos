@@ -127,7 +127,7 @@ const T = {
     sinRegistrar: " sin registrar",
     tocarParaBorrar: "tocá el número para dejarlo sin registrar",
     labelVosMismo: "en ti mismo",
-    labelMundoOtro: "en el mundo / otro / proyecto",
+    labelMundoOtro: "en el mundo / otro / trabajo",
     grafC2: "gráfico 2 — tono mental",
     preguntaC2: "¿qué porcentaje de tus pensamientos fueron…?",
     labelCPosInput: "positivos (cuidar · belleza · asociación)",
@@ -423,7 +423,7 @@ const T = {
     sinRegistrar: " not logged",
     tocarParaBorrar: "tap the number to leave it unlogged",
     labelVosMismo: "in yourself",
-    labelMundoOtro: "in the world / other / project",
+    labelMundoOtro: "in the world / other / work",
     grafC2: "chart 2 — mental tone",
     preguntaC2: "What percentage of your thoughts were...?",
     labelCPosInput: "positive (care / beauty / association)",
@@ -4606,7 +4606,7 @@ solicitarGeolocalizacion((geo) => {
 // Cache: lastProcessedTs + N_records en localStorage
 
 const PRO_CACHE_KEY = "ciclos_pro_cache";
-const PRO_CACHE_VERSION = "170"; // v170: el retrato no muestra "lo que fue cambiando" si no cambió nada
+const PRO_CACHE_VERSION = "171"; // v171: "en el mundo / otro / trabajo" en vez de "proyecto"
 
 // La cantidad de registros y la fecha del último no alcanzan para notar un
 // cambio: al reescribir un día ya guardado, script.js conserva el timestamp
